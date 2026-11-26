@@ -1,0 +1,16 @@
+[
+  {
+    "id": "dub-techno",
+    "title": "Dub Techno",
+    "subtitle": "120 BPM · Re menor · 4:00",
+    "bpm": 120,
+    "module": "./tracks/dub-techno.track.js"
+  },
+  {
+    "id": "detroit-techno",
+    "title": "Detroit Techno",
+    "subtitle": "128 BPM · La menor · 4:00",
+    "bpm": 128,
+    "module": "./tracks/detroit-techno.track.js"
+  }
+]

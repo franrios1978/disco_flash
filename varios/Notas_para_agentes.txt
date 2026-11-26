@@ -1,0 +1,209 @@
+# Historial de desarrollo — Disco Flash
+
+## 0. Propósito
+
+Documento de contexto para agentes de IA y desarrolladores. Léelo antes de modificar el proyecto.
+
+Objetivo: página web de música techno generada con Web Audio API cuya pantalla actúa como luz estroboscópica sincronizada con el ritmo. Debe funcionar en PC y móvil y permitir añadir temas nuevos con poco esfuerzo.
+
+## 1. Estado actual
+
+Proyecto implementado en fase inicial con un único tema.
+
+- Runtime: JavaScript vanilla moderno, ESM, sin dependencias.
+- Herramientas de desarrollo: `servor`, `oxfmt` y `oxlint` (solo devDependencies).
+- Web Components nativos: `<disco-app>`, `<strobe-stage>` y `<player-controls>`.
+- Estilos encapsulados con `CSSStyleSheet`, `replaceSync()` y `adoptedStyleSheets`.
+- Markup interno de los componentes inyectado con `setHTMLUnsafe()` desde strings literales de confianza.
+- Import attributes usados en `src/main.js` con `import catalog ... with { type: "json" }`.
+- Dos temas integrados: Dub Techno, 120 BPM, Re menor, 4:00, y Detroit Techno, 128 BPM, La menor, 4:00; ambos sintetizados en tiempo real.
+- Strobe activo al reproducir, teñido/techno, con destello sólido a pantalla completa, ondas expansivas y túnel/calidoscopio en espejo con acento por compás, e intensidad por defecto al máximo (1.0).
+- Interfaz mínima: play/pausa, volumen, selector de tema, interruptor de strobe e intensidad.
+- Los temas se encadenan automáticamente en bucle: al terminar uno entra el siguiente y al terminar el último vuelve al primero.
+- Tras 10 s de reproducción los controles bajan a `opacity: 0.25` y vuelven al 100% al interactuar con ratón, teclado o tacto.
+
+No hay un widget de visualizador independiente ni exportación WAV en la interfaz principal; el túnel/calidoscopio es una capa visual, no un control. El motor original sí exporta `audioBufferToWav()`.
+
+## 2. Estructura de archivos
+
+```text
+src/
+  index.html                         Entrada de la aplicación.
+  main.js                            Registro de componentes y carga del catálogo JSON.
+  css/
+    global.css                       Reset y tema oscuro global.
+  components/
+    disco-app.js                     Orquestador: audio, tema activo y eventos de UI.
+    player-controls.js               Controles mínimos y auto-attenuación.
+    strobe-stage.js                  Capa visual sincronizada con el reloj de audio.
+  styles/
+    sheet.js                         Helper para crear CSSStyleSheet.
+    disco-app.css.js
+    player-controls.css.js
+    strobe-stage.css.js
+  tracks/
+    catalog.json                     Lista de temas disponibles.
+    dub-techno.js                    Motor original, movido desde src/varios.
+    dub-techno.track.js              Adaptador con la interfaz común de tema.
+    detroit-techno.js                Motor Detroit, movido desde src/varios.
+    detroit-techno.track.js          Adaptador con la interfaz común de tema.
+  varios/
+    index.html                       Demo original conservada como referencia.
+    demo-detroit.html                Demo de Detroit conservada como referencia.
+    Notas_para_agentes.txt           Este documento.
+```
+
+Notas sobre el motor:
+
+- `src/tracks/dub-techno.js` conserva la lógica musical original.
+- `src/varios/index.html` se actualizó para importar `../tracks/dub-techno.js`.
+- `src/tracks/detroit-techno.js` conserva el motor Detroit aportado en `src/varios`.
+- `src/varios/demo-detroit.html` se actualizó para importar `../tracks/detroit-techno.js`.
+- Se cambiaron dos `catch (_)` por `catch {}` en cada motor para eliminar advertencias del linter; no afecta al audio.
+
+## 3. Decisiones acordadas
+
+- Arquitectura preparada para más temas; ahora hay dos seleccionables desde la UI.
+- Web Components nativos, sin frameworks.
+- Dependencias de runtime: ninguna.
+- APIs modernas obligatorias: `CSSStyleSheet`, `setHTMLUnsafe()` e import attributes con `with`.
+- `with { type: "json" }` se usa para el catálogo; el módulo de cada tema se carga con `import()` dinámico normal.
+- Estética del destello: tinted/techno, nunca pantalla blanca pura.
+- Strobe activo desde el inicio, sin aviso ni bloqueo.
+- `prefers-reduced-motion: reduce` reduce la intensidad a un 35%, no desactiva el efecto.
+- Si la pestaña está oculta, el bucle visual se detiene.
+- Controles al 25% de opacidad (75% transparentes) a los 10 s de empezar; se restauran al interactuar y se vuelven a atenuar tras inactividad.
+- Al pausar, parar, terminar o cargar otro tema, los controles vuelven al 100%.
+
+## 4. Contrato para nuevos temas
+
+`src/tracks/catalog.json` define cada tema:
+
+```json
+{
+  "id": "dub-techno",
+  "title": "Dub Techno",
+  "subtitle": "120 BPM · Re menor · 4:00",
+  "bpm": 120,
+  "module": "./tracks/dub-techno.track.js"
+}
+```
+
+Cada módulo indicado en `module` debe exportar:
+
+```js
+export const metadata = { id, title, subtitle, bpm };
+
+export function createTrack({ context, destination, volume, onEnded }) {
+  return new Track({ context, destination, volume, onEnded });
+}
+```
+
+La instancia devuelta debe tener:
+
+```text
+start(), pause(), resume(), stop(), setVolume(value)
+position    segundos transcurridos
+bpm         tempo usado por el strobe
+playing     booleano
+```
+
+`analyser` se usa ahora para modificar el grid, el orbe y el brillo del túnel/calidoscopio; `currentSection` sigue siendo opcional.
+
+### Cómo añadir un tema
+
+1. Crear `src/tracks/<tema>.js` con el motor musical o adaptar uno existente.
+2. Crear `src/tracks/<tema>.track.js` con `metadata` y `createTrack()`.
+3. Añadir una entrada en `src/tracks/catalog.json`.
+4. No tocar los componentes salvo que el nuevo tema necesite una capacidad nueva.
+
+`DiscoApp.loadCurrentTrack()` resuelve `entry.module` relativo a `src/` y usa el mismo `AudioContext` para todos los temas.
+
+## 5. Sincronización del strobe
+
+- `StrobeStage.setTrack(track)` recibe el tema activo.
+- `render()` calcula `beat = track.position / (60 / track.bpm)`.
+- Destello en cada beat con envolvente exponencial:
+  `Math.exp(-sinceBeat / 0.18) ** 0.65`.
+- Tres ondas expansivas usan los retardos dub `0`, `3/16` y `3/8` de negra (`DUB_DELAYS = [0, 0.75, 1.5]`) con `WAVE_DECAY = 0.26`.
+- El acento por compás usa `BEATS_PER_BAR = 4`, `BAR_DECAY = 0.34` y exponente `1.35`: refuerza flash, escala del túnel, anillo y núcleo en la primera negra de cada compás, con contraste mayor que en los beats normales.
+- `updateEnergy()` lee `track.analyser` con `getByteFrequencyData()`; la energía baja modula grid/orbe y la alta modula el brillo del túnel/calidoscopio.
+- Dos capas `.tunnel` giran en sentidos opuestos; la segunda está reflejada con `scaleX(-1)` para formar el espejo. Ambas usan gradientes cónico y radial estáticos con máscara radial.
+- `requestAnimationFrame()` escribe `--flash`, `--energy`, `--high`, `--accent`, `--twist`, `--mirror-twist`, `--tunnel-scale`, `--mirror-scale`, `--core-scale`, `--kaleido-opacity`, `--ring-scale`, `--ring-opacity`, `--grid-size`, `--tilt`, `--wave-scale-*` y `--wave-opacity-*`; no hay escrituras por nodo.
+- CSS usa capas `.waves`, `.kaleido`, `.burst`, `.flash` y `.ring`; no se usan temporizadores para el ritmo.
+- `prefers-reduced-motion: reduce` aplica factor `0.75` a flash, ondas y movimiento del túnel/calidoscopio.
+- `setActive(false)` cancela el frame y llama a `resetVisuals()`.
+- `setEnabled(false)` permite apagar el strobe desde la UI.
+- `setIntensity(value)` acepta 0..1.
+
+No modificar la síntesis del motor para sincronizar la luz: el reloj de audio ya es la fuente de verdad.
+
+## 6. Flujo de la aplicación
+
+1. El usuario pulsa PLAY.
+2. `DiscoApp.togglePlayback()` crea/resume el `AudioContext` dentro del gesto del usuario.
+3. Si no hay instancia de tema, `loadCurrentTrack()` importa el módulo y crea el track con el contexto compartido.
+4. `track.start()` programa la música.
+5. `DiscoApp` pasa a estado `playing`, activa el strobe y `PlayerControls` inicia el temporizador de 10 s.
+6. PLAY vuelve a pulsarse: `track.pause()` suspende el contexto, el strobe se apaga y los controles se restauran.
+7. `onEnded(true)` encadena el siguiente tema del catálogo de forma circular: al terminar el último vuelve al primero, mantiene la reproducción y reutiliza el `AudioContext`.
+8. `onEnded(false)` (parada manual) limpia la instancia, apaga el strobe y deja estado `ended`; los cambios de tema se descartan mediante `switching`.
+9. Cambiar de tema desde la UI detiene el anterior, descarta su callback `onEnded` mediante `switching`, y si se estaba reproduciendo carga y arranca el nuevo.
+
+## 7. Seguridad y accesibilidad
+
+- El strobe es teñido y su intensidad máxima está limitada por el slider.
+- `prefers-reduced-motion: reduce` aplica un factor `0.75` al nivel de flash.
+- Existe interruptor de strobe y slider de intensidad.
+- La pestaña oculta detiene el bucle visual.
+- No se usa contenido del usuario dentro de `setHTMLUnsafe()`; los títulos del catálogo se insertan con `textContent`.
+
+## 8. Comandos
+
+```bash
+pnpm dev      # servor src/ index.html 1234 --reload
+pnpm format   # oxfmt src/
+pnpm lint     # oxlint src/
+```
+
+No hay `typecheck` porque el proyecto es JavaScript puro.
+
+## 9. Verificación realizada
+
+- `pnpm format`: correcto, 14 archivos procesados.
+- `pnpm lint`: correcto, sin errores ni advertencias.
+- `node --input-type=module` importando `catalog.json` con `with { type: "json" }`: correcto en Node v24.19.0.
+- Servidor de desarrollo comprobado en el puerto 1235 porque el 1234 estaba ocupado: `index.html`, `main.js` y `catalog.json` se sirven correctamente.
+- `catalog.json` se sirve con `content-type: application/json`.
+- Queda pendiente la validación humana auditiva/visual en navegador real y en dispositivo móvil.
+
+## 10. Historial cronológico
+
+- D0 — Entrevista de requisitos. Se acordó tema único extensible, strobe tinted activo desde el inicio, UI mínima y atenuación de controles a los 10 s. Sin cambios en archivos.
+- D1 — Se crearon `src/components`, `src/styles` y `src/tracks`. Se movió el motor a `src/tracks/dub-techno.js` y se actualizó la demo antigua.
+- D2 — Se crearon `catalog.json`, el adaptador `dub-techno.track.js`, `main.js`, `index.html` y `global.css`. Se corrigió `–-reload` a `--reload` en `package.json`.
+- D3 — Se implementaron los tres Web Components y sus hojas de estilo constructables.
+- D4 — Se implementó el strobe por fase de beat, el temporizador de atenuación de controles, el respeto a `prefers-reduced-motion` y la pausa del bucle al ocultar la pestaña.
+- D5 — Se limpiaron las advertencias del linter en el adaptador y en los `catch` del motor.
+- D6 — Se ejecutaron formato, lint, comprobación de import attributes y smoke test del servidor.
+- D7 — Se escribió este historial para continuidad de agentes.
+- D8 — El usuario indicó que el destello era demasiado bajo. Se subió la intensidad por defecto a 1.0 en `disco-app.js` y en el slider, se amplió la envolvente de 0.085 a 0.12 s, se elevó el acento de beats no iniciales de 0.68 a 0.86, se elevó el factor de `prefers-reduced-motion` de 0.35 a 0.55 y se reforzaron las capas visuales de `strobe-stage.css.js`. El destello se dibuja ahora por encima del vignette. `pnpm format` y `pnpm lint` siguen pasando.
+- D9 — El usuario pidió más intensidad y que el destello ocupe toda la pantalla. Se añadió una capa `.burst` sólida y teñida a pantalla completa, se cambió `.flash` para cubrir `inset: 0` sin zonas transparentes, se amplió la envolvente a 0.18 s con gamma 0.65, se igualaron todos los beats a intensidad plena y se elevó el factor de `prefers-reduced-motion` a 0.75. La UI sigue por encima del strobe. `pnpm format` y `pnpm lint` pasan tras el cambio.
+- D10 — El usuario pidió más dinamismo en el resto de la pantalla manteniendo el centro. Se añadieron tres ondas concéntricas con retardos dub (`0`, `3/16`, `3/8`) y haces laterales con barrido reactivo. `StrobeStage` lee ahora `track.analyser` para modular grid, orbe, haces y ondas mediante variables CSS. Se actualizaron la sección 5 y el estado actual. `pnpm format` y `pnpm lint` pasan.
+- D11 — Los haces laterales no convencieron al usuario. Se eliminaron y se sustituyeron por un espectro perimetral espejado de 16 barras por lado, con mapeo logarítmico de bins, ataque rápido y caída lenta. El kick comprime las barras durante el flash y la energía alta aumenta su brillo. Se actualizaron estado y sección 5. `pnpm format` y `pnpm lint` pasan.
+- D12 — El espectro perimetral tampoco convenció. Se eliminaron `.spectrum` y todo su código asociado. Se añadió un pool de 48 partículas que nacen en los cuatro bordes y convergen hacia el centro, lanzadas en cada beat con los retardos dub y moduladas por la energía alta del `analyser`. Se actualizaron estado, sección 5 e instrucciones. `pnpm format` y `pnpm lint` pasan.
+- D13 — Las partículas entrantes desde los bordes tampoco convencieron. Se eliminaron todas las partículas y su código. Se probó un túnel/calidoscopio en espejo: dos capas `.tunnel` con gradientes estáticos giran en sentidos opuestos, la segunda reflejada, con núcleo central y anillo acentuados en la primera negra de cada compás (`BAR_DECAY = 0.42`). Se actualizaron estado, sección 5 e instrucciones. `pnpm format` y `pnpm lint` pasan.
+- D14 — El usuario pidió más fuerza en el acento del compás. `BAR_DECAY` pasó de `0.42` a `0.34` y la envolvente ahora se eleva a `1.35`; el flash reparte `0.48` base y `0.52` de acento, con más giro, escala de túnel, brillo, anillo y núcleo en el downbeat. Se actualizó sección 5. `pnpm format` y `pnpm lint` pasan.
+- D15 — Se integró Detroit Techno desde `src/varios`: motor movido a `src/tracks/detroit-techno.js`, adaptador `detroit-techno.track.js` y entrada en `catalog.json`, seleccionable en el desplegable de Tema. La demo `demo-detroit.html` ahora importa el motor desde `tracks/`. No hizo falta tocar los componentes: el motor expone la misma API, con `bpm: 128`, y el strobe usa su `analyser` y su reloj igual que con Dub. Se actualizaron estado, estructura y notas de motores. `pnpm format`, `pnpm lint` y la carga dinámica de ambos adapters desde el catálogo pasan.
+- D16 — El usuario pidió reproducción continua. `loadCurrentTrack()` pasa ahora el flag `completed` a `handleEnded()`; si es `true`, `nextTrackId()` elige el siguiente del catálogo de forma circular y `selectTrack()` encadena su arranque sin salir de reproducción, o `restartCurrent()` reinicia si solo hay un tema. Si es `false`, `endPlayback()` limpia y deja `ended`. Se actualizaron estado y sección 6, y se corrigió la nota obsoleta del factor de `prefers-reduced-motion` a `0.75`. `pnpm format` y `pnpm lint` pasan.
+
+## 11. Instrucciones para futuros agentes
+
+- Leer primero este archivo, `src/tracks/catalog.json`, `src/components/disco-app.js` y `src/components/strobe-stage.js`.
+- Mantener el contrato de tema antes de añadir funcionalidad nueva.
+- No añadir frameworks ni dependencias grandes sin pedirlo.
+- No bloquear el strobe por `prefers-reduced-motion`; solo reducir su intensidad.
+- No reintroducir el guion incorrecto en el script `dev`.
+- Si se amplía el túnel/calidoscopio o se crea un widget de visualizador, reutilizar `track.analyser` del motor activo.
+- Tras cada cambio relevante, actualizar este documento con una nueva entrada Dn.
+- No hacer commit salvo petición explícita del usuario.
