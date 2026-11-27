@@ -9,6 +9,7 @@ export class PlayerControls extends HTMLElement {
     this.status = "idle";
     this.dimTimer = 0;
     this.bound = false;
+    this.onWake = () => this.wake();
   }
 
   connectedCallback() {
@@ -63,8 +64,14 @@ export class PlayerControls extends HTMLElement {
         this.emit("strobe-intensity", Number(event.target.value)),
       );
 
-    for (const type of ["pointerdown", "pointermove", "keydown", "focusin"]) {
-      this.addEventListener(type, () => this.wake());
+    for (const type of ["pointerdown", "pointermove", "keydown", "touchstart", "focusin"]) {
+      window.addEventListener(type, this.onWake);
+    }
+  }
+
+  disconnectedCallback() {
+    for (const type of ["pointerdown", "pointermove", "keydown", "touchstart", "focusin"]) {
+      window.removeEventListener(type, this.onWake);
     }
   }
 
@@ -99,7 +106,7 @@ export class PlayerControls extends HTMLElement {
     this.setAttribute("aria-busy", status === "loading" ? "true" : "false");
 
     clearTimeout(this.dimTimer);
-    this.shadowRoot.querySelector(".controls").classList.remove("dimmed");
+    this.shadowRoot.querySelector(".panel").classList.remove("dimmed");
     if (playing) this.armDim();
   }
 
@@ -116,12 +123,12 @@ export class PlayerControls extends HTMLElement {
   armDim() {
     clearTimeout(this.dimTimer);
     this.dimTimer = setTimeout(() => {
-      this.shadowRoot.querySelector(".controls")?.classList.add("dimmed");
+      this.shadowRoot.querySelector(".panel")?.classList.add("dimmed");
     }, DIM_DELAY);
   }
 
   wake() {
-    this.shadowRoot.querySelector(".controls")?.classList.remove("dimmed");
+    this.shadowRoot.querySelector(".panel")?.classList.remove("dimmed");
     if (this.status === "playing") this.armDim();
   }
 }

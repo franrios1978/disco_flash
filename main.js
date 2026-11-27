@@ -7,3 +7,7 @@ customElements.define("strobe-stage", StrobeStage);
 customElements.define("player-controls", PlayerControls);
 DiscoApp.catalog = catalog;
 customElements.define("disco-app", DiscoApp);
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register(new URL("./sw.js", import.meta.url)).catch(() => {});
+}

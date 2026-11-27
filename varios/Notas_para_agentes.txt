@@ -20,7 +20,8 @@ Proyecto implementado con seis temas seleccionables y encadenables.
 - Strobe teñido/techno con destello central (`.flash` y `.core`) solo cuando el análisis detecta el bombo; el resto (grid, orbe, `burst`, anillo, túnel y ondas) sigue el pulso por beat. Colores HSL reactivos e intensidad por defecto al máximo (1.0).
 - Interfaz mínima: tema anterior/siguiente, play/pausa, volumen, selector de tema, interruptor de strobe e intensidad.
 - Los temas se encadenan automáticamente en bucle: al terminar uno entra el siguiente y al terminar el último vuelve al primero.
-- Tras 10 s de reproducción los controles bajan a `opacity: 0.1` (90% transparentes) y vuelven al 100% al interactuar con ratón, teclado o tacto.
+- Tras 10 s de reproducción la barra se vuelve transparente: desaparecen marca, selector y sliders, y solo quedan PREV/PLAY/NEXT a `opacity: 0.3` (70% transparentes). Mover el ratón, tocar la pantalla o pulsar una tecla en cualquier parte de la página la restaura y rearma el temporizador de 10 s.
+- La misma web es instalable como PWA: con service worker y manifiesto funciona offline tras la primera carga; sin instalarla, sigue funcionando como web exactamente igual. `start_url` y `scope` son relativos para respetar la ruta de GitHub Pages.
 
 No hay un widget de visualizador independiente ni exportación WAV en la interfaz principal; el túnel/calidoscopio es una capa visual, no un control. Los motores sí exportan `audioBufferToWav()` y `renderToBuffer()` para las demos.
 
@@ -28,10 +29,16 @@ No hay un widget de visualizador independiente ni exportación WAV en la interfa
 
 ```text
 src/
-  index.html                         Entrada de la aplicación.
-  main.js                            Registro de componentes y carga del catálogo JSON.
+  index.html                         Entrada de la aplicación y enlace al manifest.
+  main.js                            Registro de componentes, catálogo JSON y service worker.
+  manifest.webmanifest               PWA: start_url/scope relativos e iconos 192/512.
+  sw.js                              Service worker: precache offline y navegación network-first.
   css/
     global.css                       Reset y tema oscuro global.
+  assets/
+    images/
+      icon-192.png                   Icono PWA 192x192 generado sin dependencias.
+      icon-512.png                   Icono PWA 512x512 generado sin dependencias.
   components/
     disco-app.js                     Orquestador: audio, tema activo y eventos de UI.
     player-controls.js               Controles mínimos y auto-attenuación.
@@ -92,7 +99,7 @@ Notas sobre el motor:
 - Strobe activo desde el inicio, sin aviso ni bloqueo.
 - `prefers-reduced-motion: reduce` reduce la intensidad a un 35%, no desactiva el efecto.
 - Si la pestaña está oculta, el bucle visual se detiene.
-- Controles al 10% de opacidad (90% transparentes) a los 10 s de empezar; se restauran al interactuar y se vuelven a atenuar tras inactividad.
+- Barra transparente a los 10 s de empezar: `.panel.dimmed` quita fondo, borde, sombra y `backdrop-filter`, oculta `.brand` y las etiquetas de `.controls`, y deja `.transport` a `opacity: 0.3` (70% transparente). Los eventos `pointerdown`, `pointermove`, `touchstart`, `keydown` y `focusin` se escuchan en `window` (no solo en el host, que tiene `pointer-events: none`) para que cualquier movimiento o toque restaure la barra y rearme `DIM_DELAY = 10000`.
 - Al pausar, parar, terminar o cargar otro tema, los controles vuelven al 100%.
 - Los botones PREV/NEXT cambian de tema en ciclo cerrado, igual que el encadenamiento automático, y mantienen el estado de reproducción. Si solo hay un tema, reinician el actual.
 - El desplegable de Tema muestra siempre el tema activo: `PlayerControls.setTrackInfo()` sincroniza `select.value` con `track.id` en inicialización, cambio manual, PREV/NEXT y encadenamiento automático.
@@ -145,7 +152,7 @@ playing     booleano
 
 - `StrobeStage.setTrack(track)` recibe el tema activo.
 - `render()` calcula `beat = track.position / (60 / track.bpm)`.
-- `--flash` recupera la envolvente por beat (`Math.exp(-sinceBeat / 0.18) ** 0.65` con acento) para grid, orbe, `burst` y anillo. El destello central (`.flash` y `.core`) usa `--kick`, alimentado solo por `kickPulse`.
+- `--flash` recupera la envolvente por beat (`Math.exp(-sinceBeat / 0.18) ** 0.65` con acento) para grid, orbe, `burst` y anillo, pero permanece en 0 hasta que `kickStarted` se activa con el primer ataque real; así no hay destello durante los 150 ms de adelanto del scheduler. El destello central (`.flash` y `.core`) usa `--kick`, alimentado solo por `kickPulse`.
 - `updateKick()` detecta ataques reales de bombo con flujo espectral de la banda baja (comparando `lowSpectrum` con el frame anterior) y dispara `kickPulse = 1`, que decae con `FLASH_DECAY = 0.18`. El ataque debe caer a ±80 ms de una negra (`KICK_BEAT_WINDOW`), superar `max(0.02, media móvil * 2.2)`, tener energía baja `> 0.28` y respetar 0.8 negra refractaria. `track.hasKick` (getter nuevo en los seis motores) bloquea el centro en secciones sin capa `kick`; si faltan 1.8 negras (`KICK_TIMEOUT_BARS = 0.45` compases) `--kick` vuelve a 0.
 - Tres ondas expansivas usan los retardos dub `0`, `3/16` y `3/8` de negra (`DUB_DELAYS = [0, 0.75, 1.5]`) con `WAVE_DECAY = 0.26`.
 - El acento por compás usa `BEATS_PER_BAR = 4`, `BAR_DECAY = 0.34` y exponente `1.35`: refuerza `--flash`, la escala del túnel y el anillo en la primera negra de cada compás; el centro ya no depende de él, solo del bombo detectado.
@@ -246,6 +253,14 @@ No hay `typecheck` porque el proyecto es JavaScript puro.
 - D32 — Al usuario le gustó el gate de D31 pero pidió que solo el estroboscópico central reaccione al bombo y que el resto siga como antes. Se separaron dos señales: `--flash` vuelve a la envolvente por beat para grid, orbe, `burst`, anillo y acento, mientras que `--kick` (nuevo, solo `kickPulse`) controla la opacidad de `.flash` y `.core` y el extra de escala del núcleo. El detector de bombo, `groove`, los retardos `DUB_DELAYS`, los motores y los colores no cambiaron. Probado con señal sintético: `--kick = 0` antes del primer golpe, `1` en el ataque y `0` tras el silencio, mientras `--flash` sigue pulsando por beat. `pnpm lint` y la comprobación de formato pasan.
 
 - D33 — El usuario detectó que el destello central se seguía activando sin bombo, por falsos ataques de bajo/pad. Se añadió un getter `hasKick` a los seis motores que consulta la capa `kick` de la sección actual, y `updateKick()` recibe esa señal: si no hay capa `kick`, pulso y estado se fuerzan a 0 inmediatamente. Además el ataque debe estar a ±80 ms de una negra, superar `max(0.02, media * 2.2)` y energía baja `> 0.28`, con refractario de 0.8 negra; el timeout bajó de 1.5 compases a 0.45 compases (1.8 negras) para cortar colas. El resto de capas siguen con `--flash` por beat. Probado con señal sintético: sin flash antes del golpe, flash en el ataque, cero al faltar golpes, cero con `hasKick = false` y cero en ataques fuera de beat. `pnpm lint` y la comprobación de formato pasan.
+
+- D34 — El usuario notó que seguía habiendo destello antes de que sonara el bombo. La causa era `--flash`: aunque el centro ya dependía de `--kick`, `.burst` (y anillo/grid/orbe) seguían la envolvente del beat desde el instante en que se pulsa play, y los motores programan el audio con 150 ms de adelanto (`t0 = currentTime + 0.15`). Se añadió `kickStarted`: `render()` mantiene `flash = 0` hasta el primer ataque detectado y solo entonces habilita la envolvente por beat del resto de capas; `setTrack()` lo reinicia al cambiar de tema. El centro sigue gobernado solo por `kickPulse`. Probado con señal sintético: sin `--flash` ni `--kick` en el lead-in, ambos tras el golpe, y `--flash` pulsando después aunque `--kick` ya decayó. `pnpm lint` y la comprobación de formato pasan.
+
+- D35 — El usuario pidió que la barra se vuelva transparente a los 10 s de iniciar la reproducción y que solo se vean PREV/PLAY/NEXT con 70% de transparencia. `PlayerControls` ahora aplica/retira `dimmed` en `.panel` en vez de `.controls`. En CSS, `.panel.dimmed` elimina fondo, borde, sombra y `backdrop-filter`; `.brand`, las etiquetas de `.controls` y `.error` pasan a `opacity: 0` + `visibility: hidden` + `pointer-events: none`; `.transport` queda a `opacity: 0.3` (70% transparente). El temporizador `DIM_DELAY = 10000`, el `wake()` al interactuar y el strobe no cambiaron. `pnpm lint` y la comprobación de formato pasan.
+
+- D36 — El usuario pidió que mover el ratón o tocar la pantalla del móvil restaure la barra y vuelva a ocultarla a los 10 s. Los listeners de `wake()` estaban en el host, que tiene `pointer-events: none`, así que un toque fuera de los controles no llegaba. Se movieron a `window` (`pointerdown`, `pointermove`, `touchstart`, `keydown`, `focusin`) con `this.onWake` estable y limpieza en `disconnectedCallback()`. `wake()` ya removía `dimmed` y rearmaba `armDim()` cuando `status === "playing"`. El aspecto de la barra y el temporizador no cambiaron. `pnpm lint` y la comprobación de formato pasan.
+
+- D37 — El usuario pidió una app instalable sin dejar de tener la web igual. Se añadió `src/manifest.webmanifest` (`start_url`/`scope` relativos, `display: standalone`, iconos 192/512), `src/sw.js` (precache de 27 rutas, navegación network-first con fallback a `index.html` y el resto cache-first con limpieza de cachés viejas) y dos PNG generados localmente en `src/assets/images/` sin dependencias nuevas. `index.html` enlaza el manifest y el icono de iOS; `main.js` registra el service worker con `new URL("./sw.js", import.meta.url)` y falla en silencio si no está disponible. No se cambió ningún componente ni estilo de la web. Verificado: 26 rutas del precache existen, manifest válido, lint y formato pasan.
 
 ## 11. Instrucciones para futuros agentes
 

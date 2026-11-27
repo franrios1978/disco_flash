@@ -35,6 +35,7 @@ export class StrobeStage extends HTMLElement {
     this.kickBaseline = 0;
     this.kickPulse = 0;
     this.kickActive = false;
+    this.kickStarted = false;
     this.lastKick = -Infinity;
     this.lastTime = 0;
     this.reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -89,6 +90,7 @@ export class StrobeStage extends HTMLElement {
     this.kickBaseline = 0;
     this.kickPulse = 0;
     this.kickActive = false;
+    this.kickStarted = false;
     this.lastKick = -Infinity;
     this.lastTime = 0;
     if (!track) this.resetVisuals();
@@ -154,7 +156,8 @@ export class StrobeStage extends HTMLElement {
       Math.min(sinceBeat, beatDuration - sinceBeat) <= KICK_BEAT_WINDOW,
     );
 
-    const flash = Math.min(1, decay * (0.48 + accent * 0.52) * this.intensity * motion);
+    const beatFlash = Math.min(1, decay * (0.48 + accent * 0.52) * this.intensity * motion);
+    const flash = this.kickStarted ? beatFlash : 0;
     const kick = this.kickPulse * this.intensity * motion;
     const waves = DUB_DELAYS.map((delay) => this.waveAt(beat, delay, beatDuration) * motion);
     this.setVisuals(flash, waves, accent, beat, motion, kick);
@@ -226,6 +229,7 @@ export class StrobeStage extends HTMLElement {
     ) {
       this.lastKick = now;
       this.kickPulse = 1;
+      this.kickStarted = true;
     }
     this.kickActive = now - this.lastKick <= beatDuration * BEATS_PER_BAR * KICK_TIMEOUT_BARS;
     if (!this.kickActive) this.kickPulse = 0;

@@ -21,6 +21,11 @@ export const playerControlsStyles = createSheet(`
     background: linear-gradient(130deg, rgba(17, 18, 38, 0.82), rgba(8, 9, 20, 0.72));
     box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5), inset 0 1px rgba(255, 255, 255, 0.06);
     backdrop-filter: blur(18px);
+    transition:
+      background 0.45s ease,
+      border-color 0.45s ease,
+      box-shadow 0.45s ease,
+      backdrop-filter 0.45s ease;
   }
 
   .brand {
@@ -46,17 +51,38 @@ export const playerControlsStyles = createSheet(`
     justify-content: flex-end;
     gap: 10px;
     flex-wrap: wrap;
-    transition: opacity 0.45s ease;
   }
 
-  .controls.dimmed {
-    opacity: 0.1;
+  .brand,
+  .controls > label,
+  .error {
+    transition: opacity 0.45s ease;
   }
 
   .transport {
     display: flex;
     align-items: center;
     gap: 6px;
+    transition: opacity 0.45s ease;
+  }
+
+  .panel.dimmed {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .panel.dimmed .brand,
+  .panel.dimmed .controls > label,
+  .panel.dimmed .error {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .panel.dimmed .transport {
+    opacity: 0.3;
   }
 
   .transport button {
@@ -163,7 +189,11 @@ export const playerControlsStyles = createSheet(`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .controls {
+    .panel,
+    .brand,
+    .controls > label,
+    .transport,
+    .error {
       transition: none;
     }
   }
