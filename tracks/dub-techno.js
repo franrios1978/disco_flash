@@ -241,6 +241,11 @@ export class DubTechno {
     return this.sectionAt(this.position);
   }
 
+  get hasKick() {
+    const bar = Math.min(this.totalBars - 1, Math.max(0, Math.floor(this.position / this.barDur)));
+    return this.sections[this.barToSection[bar]].layers.has("kick");
+  }
+
   sectionAt(seconds) {
     const bar = Math.min(this.totalBars - 1, Math.floor(seconds / this.barDur));
     return this.sections[this.barToSection[Math.max(0, bar)]].name;
@@ -483,7 +488,7 @@ export class DubTechno {
       cf.exponentialRampToValueAtTime(sec.cutoff[1], b);
       this.chordDelaySend.gain.setTargetAtTime(sec.delay, a, 0.3);
       this.delayFb.forEach((fb) => fb.gain.setTargetAtTime(sec.fb, a, 0.3));
-      this.texGain.gain.setTargetAtTime(sec.layers.has("texture") ? sec.tex : 0, a, 0.5);
+      this.texGain.gain.setTargetAtTime(0, a, 0.5);
     });
     const end = t0 + this.duration;
     this.out.gain.setValueAtTime(this.opts.volume, end);

@@ -22,7 +22,11 @@ export class PlayerControls extends HTMLElement {
           <span id="now">—</span>
         </div>
         <div class="controls">
-          <button id="toggle" type="button" aria-label="Reproducir tema">PLAY</button>
+          <div class="transport">
+            <button id="prev" type="button" aria-label="Tema anterior">PREV</button>
+            <button id="toggle" type="button" aria-label="Reproducir tema">PLAY</button>
+            <button id="next" type="button" aria-label="Tema siguiente">NEXT</button>
+          </div>
           <label for="track">Tema
             <select id="track"></select>
           </label>
@@ -42,6 +46,8 @@ export class PlayerControls extends HTMLElement {
 
     const root = this.shadowRoot;
     root.querySelector("#toggle").addEventListener("click", () => this.emit("play-toggle"));
+    root.querySelector("#prev").addEventListener("click", () => this.emit("track-prev"));
+    root.querySelector("#next").addEventListener("click", () => this.emit("track-next"));
     root
       .querySelector("#track")
       .addEventListener("change", (event) => this.emit("track-select", event.target.value));
@@ -77,6 +83,8 @@ export class PlayerControls extends HTMLElement {
 
   setTrackInfo(track) {
     this.shadowRoot.querySelector("#now").textContent = track?.subtitle ?? "";
+    const select = this.shadowRoot.querySelector("#track");
+    if (track?.id) select.value = track.id;
   }
 
   setStatus(status) {
@@ -85,7 +93,9 @@ export class PlayerControls extends HTMLElement {
     const playing = status === "playing";
     toggle.textContent = playing ? "PAUSE" : "PLAY";
     toggle.setAttribute("aria-label", playing ? "Pausar tema" : "Reproducir tema");
-    toggle.disabled = status === "loading";
+    for (const button of this.shadowRoot.querySelectorAll(".transport button")) {
+      button.disabled = status === "loading";
+    }
     this.setAttribute("aria-busy", status === "loading" ? "true" : "false");
 
     clearTimeout(this.dimTimer);

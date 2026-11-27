@@ -294,6 +294,11 @@ export class DetroitTechno {
     return this.sectionAt(this.position);
   }
 
+  get hasKick() {
+    const bar = Math.min(this.totalBars - 1, Math.max(0, Math.floor(this.position / this.barDur)));
+    return this.sections[this.barToSection[bar]].layers.has("kick");
+  }
+
   sectionAt(seconds) {
     const bar = Math.min(this.totalBars - 1, Math.floor(seconds / this.barDur));
     return this.sections[this.barToSection[Math.max(0, bar)]].name;
@@ -578,7 +583,7 @@ export class DetroitTechno {
       this.stabDelaySend.gain.setTargetAtTime(sec.delay * 0.6, a, 0.3);
       this.leadDelaySend.gain.setTargetAtTime(sec.delay * 1.1, a, 0.3);
       this.delayFb.forEach((fb) => fb.gain.setTargetAtTime(sec.fb, a, 0.3));
-      this.texGain.gain.setTargetAtTime(sec.layers.has("texture") ? sec.tex : 0, a, 0.5);
+      this.texGain.gain.setTargetAtTime(0, a, 0.5);
       if (sec.riser) this._riser(b - 2 * barDur, 2 * barDur);
     });
     const end = t0 + this.duration;

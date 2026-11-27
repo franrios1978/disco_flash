@@ -50,7 +50,18 @@ export const playerControlsStyles = createSheet(`
   }
 
   .controls.dimmed {
-    opacity: 0.25;
+    opacity: 0.1;
+  }
+
+  .transport {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .transport button {
+    min-width: 64px;
+    padding: 0 10px;
   }
 
   button {

@@ -54,6 +54,8 @@ export class DiscoApp extends HTMLElement {
 
   bindEvents() {
     this.controls.addEventListener("play-toggle", () => this.togglePlayback());
+    this.controls.addEventListener("track-prev", () => this.stepTrack(-1));
+    this.controls.addEventListener("track-next", () => this.stepTrack(1));
     this.controls.addEventListener("track-select", (event) => this.selectTrack(event.detail));
     this.controls.addEventListener("volume", (event) => this.setVolume(event.detail));
     this.controls.addEventListener("strobe-toggle", (event) => this.setStrobeEnabled(event.detail));
@@ -181,12 +183,24 @@ export class DiscoApp extends HTMLElement {
     else this.selectTrack(nextId);
   }
 
-  nextTrackId() {
+  adjacentTrackId(offset) {
     const catalog = DiscoApp.catalog;
     if (!catalog.length) return null;
     const index = catalog.findIndex((track) => track.id === this.currentId);
     if (index < 0) return catalog[0].id;
-    return catalog[(index + 1) % catalog.length].id;
+    return catalog[(index + offset + catalog.length) % catalog.length].id;
+  }
+
+  nextTrackId() {
+    return this.adjacentTrackId(1);
+  }
+
+  async stepTrack(offset) {
+    if (this.switching || this.status === "loading") return;
+    const id = this.adjacentTrackId(offset);
+    if (!id) return;
+    if (id === this.currentId) await this.restartCurrent();
+    else await this.selectTrack(id);
   }
 
   async restartCurrent() {
