@@ -45,7 +45,7 @@ export const DEFAULTS = {
   seed: 7,
   volume: 0.8,
   tailSeconds: 8, // cola tras el último compás (delay + reverb)
-  lookahead: 2, // segundos que se programan por adelantado
+  lookahead: 0.6, // segundos que se programan por adelantado
   tickMs: 250, // frecuencia del scheduler
 };
 
@@ -205,7 +205,7 @@ export class DubTechno {
       this.ctx = new AC({ latencyHint: "playback" });
     }
     if (this.ctx.state === "suspended") await this.ctx.resume();
-    this._init(this.ctx.currentTime + 0.15);
+    this._init(this.ctx.currentTime + 0.03);
     this.playing = true;
     this._timer = setInterval(() => this._tick(), this.opts.tickMs);
     this._tick();

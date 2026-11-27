@@ -19,6 +19,7 @@ export class DiscoApp extends HTMLElement {
     this.currentId = null;
     this.switching = false;
     this.ready = false;
+    this.modules = new Map();
   }
 
   connectedCallback() {
@@ -49,6 +50,7 @@ export class DiscoApp extends HTMLElement {
     this.setStatus("idle");
     this.bindEvents();
 
+    for (const entry of DiscoApp.catalog) this.loadModule(entry).catch(() => {});
     if (!first) this.controls.setError("No hay temas disponibles");
   }
 
@@ -144,13 +146,20 @@ export class DiscoApp extends HTMLElement {
     return this.context;
   }
 
+  loadModule(entry) {
+    if (!this.modules.has(entry.id)) {
+      const moduleUrl = new URL(entry.module, new URL("../", import.meta.url));
+      this.modules.set(entry.id, import(moduleUrl.href));
+    }
+    return this.modules.get(entry.id);
+  }
+
   async loadCurrentTrack() {
     const entry = DiscoApp.catalog.find((track) => track.id === this.currentId);
     if (!entry) throw new Error("Tema no encontrado");
     if (!entry.module) throw new Error("El tema no define un módulo");
 
-    const moduleUrl = new URL(entry.module, new URL("../", import.meta.url));
-    const module = await import(moduleUrl.href);
+    const module = await this.loadModule(entry);
     if (typeof module.createTrack !== "function")
       throw new Error("El tema no expone createTrack()");
 
