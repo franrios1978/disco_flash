@@ -28,17 +28,17 @@
     "module": "./tracks/dub-techno-steel.track.js"
   },
   {
+    "id": "dub-techno-pulse",
+    "title": "Dub Techno Pulse",
+    "subtitle": "132 BPM · Mi menor · 4:00",
+    "bpm": 132,
+    "module": "./tracks/dub-techno-pulse.track.js"
+  },
+  {
     "id": "detroit-techno",
     "title": "Detroit Techno",
     "subtitle": "128 BPM · La menor · 4:00",
     "bpm": 128,
     "module": "./tracks/detroit-techno.track.js"
-  },
-  {
-    "id": "hardgroove-techno",
-    "title": "Hardgroove Techno",
-    "subtitle": "140 BPM · Re menor · 4:00",
-    "bpm": 140,
-    "module": "./tracks/hardgroove-techno.track.js"
   }
 ]

@@ -16,7 +16,7 @@ Proyecto implementado con seis temas seleccionables y encadenables.
 - Estilos encapsulados con `CSSStyleSheet`, `replaceSync()` y `adoptedStyleSheets`.
 - Markup interno de los componentes inyectado con `setHTMLUnsafe()` desde strings literales de confianza.
 - Import attributes usados en `src/main.js` con `import catalog ... with { type: "json" }`.
-- Seis temas integrados: Dub Techno, 120 BPM, Re menor, 4:00; Dub Techno 2, 118 BPM, Do menor, 4:00; Dub Techno Deep, 110 BPM, Fa menor, 4:00; Dub Techno Steel, 126 BPM, Do menor, 4:00; Detroit Techno, 128 BPM, La menor, 4:00; y Hardgroove Techno, 140 BPM, Re menor, 4:00; todos sintetizados en tiempo real.
+- Seis temas integrados: Dub Techno, 120 BPM, Re menor, 4:00; Dub Techno 2, 118 BPM, Do menor, 4:00; Dub Techno Deep, 110 BPM, Fa menor, 4:00; Dub Techno Steel, 126 BPM, Do menor, 4:00; Dub Techno Pulse, 132 BPM, Mi menor, 4:00; y Detroit Techno, 128 BPM, La menor, 4:00; todos sintetizados en tiempo real.
 - Strobe teñido/techno con destello central (`.flash` y `.core`) solo cuando el análisis detecta el bombo; el resto (grid, orbe, `burst`, anillo, túnel y ondas) sigue el pulso por beat. Colores HSL reactivos e intensidad por defecto al máximo (1.0).
 - Interfaz mínima: tema anterior/siguiente, play/pausa, volumen, selector de tema, interruptor de strobe e intensidad.
 - Los temas se encadenan automáticamente en bucle: al terminar uno entra el siguiente y al terminar el último vuelve al primero.
@@ -58,23 +58,23 @@ src/
     dub-techno-deep.track.js         Adaptador con la interfaz común de tema.
     dub-techno-steel.js              Motor Dub Techno Steel, movido desde src/varios.
     dub-techno-steel.track.js        Adaptador con la interfaz común de tema.
+    dub-techno-pulse.js              Motor Dub Techno Pulse, movido desde src/varios.
+    dub-techno-pulse.track.js        Adaptador con la interfaz común de tema.
     detroit-techno.js                Motor Detroit, movido desde src/varios.
     detroit-techno.track.js          Adaptador con la interfaz común de tema.
-    hardgroove-techno.js             Motor Hardgroove, movido desde src/varios.
-    hardgroove-techno.track.js       Adaptador con la interfaz común de tema.
   varios/
     index.html                       Demo original conservada como referencia.
     demo-detroit.html                Demo de Detroit conservada como referencia.
-    demo-hardgroove.html             Demo de Hardgroove conservada como referencia.
     demo-dub-deep.html               Demo de Dub Deep conservada como referencia.
     demo-dub-steel.html              Demo de Dub Steel conservada como referencia.
+    demo-dub-pulse.html              Demo de Dub Pulse conservada como referencia.
     Notas_para_agentes.txt           Este documento.
 ```
 
 Notas sobre el motor:
 
 - `src/tracks/dub-techno.js` conserva la lógica musical original.
-- Las capas de ruido continuo (`texture` en los seis motores, más `wash` y `crackle` en Dub Deep) están silenciadas con `setTargetAtTime(0, ...)` para eliminar el hiss tipo arena; el grafo y los buffers siguen ahí para restaurarlas fácilmente. Los sonidos de percusión ruidosa (hats, kicks, claps, risers y crashes) no se tocaron.
+- Las capas de ruido continuo (`texture` en cinco motores, `hiss` en Pulse, más `wash` y `crackle` en Dub Deep) están silenciadas con `setTargetAtTime(0, ...)` o con ganancia 0 al crear el nodo, para eliminar el hiss tipo arena; el grafo y los buffers siguen ahí para restaurarlas fácilmente. Los sonidos de percusión ruidosa (hats, kicks, claps, risers y crashes) no se tocaron.
 - `src/varios/index.html` se actualizó para importar `../tracks/dub-techno.js`.
 - `src/tracks/dub-techno-2.js` deriva del Dub original pero es atmosférico: 118 compases a 118 BPM, progresión Cm9 · Abmaj7 · Ebmaj9 · Bb6/9, pads lentos, sub drone, delay triple con ecos dotted-eighth y reverb más largo.
 - `src/tracks/dub-techno-2.track.js` expone `metadata` con `id: "dub-techno-2"` y la misma API de tema.
@@ -83,14 +83,13 @@ Notas sobre el motor:
 - Ambos motores nuevos mantienen la API común: `start()`, `pause()`, `resume()`, `stop()`, `setVolume()`, `position`, `bpm`, `playing`, `analyser` y `onEnded(completed)`. Se corrigió el nombre duplicado `_tick` de Dub Deep: el generador de percusión pasó a `_hatTick()` para no sobrescribir el scheduler.
 - `src/tracks/detroit-techno.js` conserva el motor Detroit aportado en `src/varios`.
 - `src/varios/demo-detroit.html` se actualizó para importar `../tracks/detroit-techno.js`.
-- `src/tracks/hardgroove-techno.js` conserva el motor Hardgroove aportado en `src/varios`.
-- `src/varios/demo-hardgroove.html` se actualizó para importar `../tracks/hardgroove-techno.js`.
-- `src/varios/demo-dub-deep.html` importa `../tracks/dub-techno-deep.js` y `src/varios/demo-dub-steel.html` importa `../tracks/dub-techno-steel.js`.
+- `src/tracks/dub-techno-pulse.js` es hipnótico y gateado: 132 compases a 132 BPM, progresión Em9 · Em9 · Cmaj7 · Bm7, acordes cortados 3-3-2 con phaser, clics estéreo, delays de 3/16 y 1/16, hiss de cinta silenciado y secciones Intro · Gate · Click · Drift · Break · Main · Peak · Outro 1 · Outro 2.
+- `src/varios/demo-dub-deep.html` importa `../tracks/dub-techno-deep.js`, `src/varios/demo-dub-steel.html` importa `../tracks/dub-techno-steel.js` y `src/varios/demo-dub-pulse.html` importa `../tracks/dub-techno-pulse.js`.
 - Se cambiaron dos `catch (_)` por `catch {}` en cada motor para eliminar advertencias del linter; no afecta al audio.
 
 ## 3. Decisiones acordadas
 
-- Arquitectura preparada para más temas; ahora hay cuatro seleccionables desde la UI.
+- Arquitectura preparada para más temas; ahora hay seis seleccionables desde la UI.
 - Web Components nativos, sin frameworks.
 - Dependencias de runtime: ninguna.
 - APIs modernas obligatorias: `CSSStyleSheet`, `setHTMLUnsafe()` e import attributes con `with`.
@@ -203,7 +202,7 @@ No hay `typecheck` porque el proyecto es JavaScript puro.
 - `pnpm format`: correcto, 14 archivos procesados.
 - `pnpm lint`: correcto, sin errores ni advertencias.
 - `node --input-type=module` importando `catalog.json` con `with { type: "json" }`: correcto en Node v24.19.0.
-- Carga dinámica de los cuatro adapters y comprobación de `nextTrackId()`: correcto; el ciclo es Dub → Dub 2 → Detroit → Hardgroove → Dub.
+- Carga dinámica de los seis adapters y comprobación de `nextTrackId()`: correcto; el ciclo es Dub → Dub 2 → Deep → Steel → Pulse → Detroit → Dub.
 - Servidor de desarrollo comprobado en el puerto 1235 porque el 1234 estaba ocupado: `index.html`, `main.js` y `catalog.json` se sirven correctamente.
 - `catalog.json` se sirve con `content-type: application/json`.
 - Queda pendiente la validación humana auditiva/visual en navegador real y en dispositivo móvil.
@@ -263,6 +262,12 @@ No hay `typecheck` porque el proyecto es JavaScript puro.
 - D37 — El usuario pidió una app instalable sin dejar de tener la web igual. Se añadió `src/manifest.webmanifest` (`start_url`/`scope` relativos, `display: standalone`, iconos 192/512), `src/sw.js` (precache de 27 rutas, navegación network-first con fallback a `index.html` y el resto cache-first con limpieza de cachés viejas) y dos PNG generados localmente en `src/assets/images/` sin dependencias nuevas. `index.html` enlaza el manifest y el icono de iOS; `main.js` registra el service worker con `new URL("./sw.js", import.meta.url)` y falla en silencio si no está disponible. No se cambió ningún componente ni estilo de la web. Verificado: 27 rutas del precache existen, manifest válido, lint y formato pasan.
 
 - D38 — El usuario indicó que la app tenía mucho delay. Se redujo el lead-in de arranque de los seis motores de 150 ms a 30 ms (`t0 = ctx.currentTime + 0.03`) y el `lookahead` del scheduler de 2 s a 0.6 s para evitar el pico inicial de creación de nodos, manteniendo 350 ms de margen sobre el `setInterval` de 250 ms. `DiscoApp` guarda las promesas de importación en `this.modules` (`loadModule()`) y precarga los seis módulos al conectar, de modo que PLAY no espera a una importación dinámica. `kickStarted` sigue evitando el destello en el lead-in. La PWA de D37 no se tocó. Verificado: ningún motor conserva `currentTime + 0.15` ni `lookahead: 2`, las seis parejas de valores están presentes, la caché de módulos devuelve la misma promesa y el mismo módulo, y lint/formato pasan.
+
+- D43 — El usuario pidió borrar Hardgroove Techno por completo. Se eliminaron `src/tracks/hardgroove-techno.js`, `src/tracks/hardgroove-techno.track.js`, `src/varios/demo-hardgroove.html` y sus dos `Zone.Identifier`, se quitó su entrada de `catalog.json` y sus dos rutas del `PRECACHE` de `sw.js` (ahora 25). El catálogo queda con cinco temas y el ciclo automático pasa a Dub → Dub 2 → Deep → Steel → Detroit → Dub. No se tocaron los componentes ni los otros motores. `pnpm lint` y la comprobación de formato pasan.
+
+- D44 — El usuario añadió dos motores nuevos en `src/varios` (`dub-techno-pulse.js` y `dub-techno-roots.js`) con sus demos y pidió integrarlos. Los motores se movieron a `src/tracks/`, se crearon `dub-techno-pulse.track.js` (132 BPM, Mi menor) y `dub-techno-roots.track.js` (116 BPM, Sol menor), se añadieron sus entradas en `catalog.json` detrás de Dub Steel y sus cuatro rutas al `PRECACHE` de `sw.js` (ahora 29). Las demos ahora importan desde `../tracks/`. Para igualarlos al resto se aplicaron las decisiones ya acordadas: lead-in de 30 ms y `lookahead` de 0.6 s (D38), getter `hasKick` para el gate del strobe (D33), `catch {}` y silenciado de las capas de ruido continuo (`hissGain` de Pulse y `texGain` de Roots, D23). No se tocaron los componentes ni el estilo de los otros temas. `pnpm format` y `pnpm lint` pasan.
+
+- D45 — El usuario pidió eliminar Dub Techno Roots. Se borraron `src/tracks/dub-techno-roots.js`, `src/tracks/dub-techno-roots.track.js`, `src/varios/demo-dub-roots.html` y sus dos `Zone.Identifier`, se quitó su entrada de `catalog.json` y sus dos rutas del `PRECACHE` de `sw.js` (ahora 27). El catálogo queda con seis temas y el ciclo automático pasa a Dub → Dub 2 → Deep → Steel → Pulse → Detroit → Dub. No se tocaron los componentes ni los otros motores. `pnpm format` y `pnpm lint` pasan.
 
 ## 11. Instrucciones para futuros agentes
 

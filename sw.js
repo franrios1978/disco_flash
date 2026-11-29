@@ -21,10 +21,10 @@ const PRECACHE = [
   "./tracks/dub-techno-deep.track.js",
   "./tracks/dub-techno-steel.js",
   "./tracks/dub-techno-steel.track.js",
+  "./tracks/dub-techno-pulse.js",
+  "./tracks/dub-techno-pulse.track.js",
   "./tracks/detroit-techno.js",
   "./tracks/detroit-techno.track.js",
-  "./tracks/hardgroove-techno.js",
-  "./tracks/hardgroove-techno.track.js",
   "./assets/images/icon-192.png",
   "./assets/images/icon-512.png",
 ];
