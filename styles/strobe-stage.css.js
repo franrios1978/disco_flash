@@ -5,6 +5,8 @@ export const strobeStageStyles = createSheet(`
     display: block;
     position: fixed;
     inset: 0;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
     --flash: 0;
     --kick: 0;

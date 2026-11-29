@@ -20,6 +20,9 @@ export class DiscoApp extends HTMLElement {
     this.switching = false;
     this.ready = false;
     this.modules = new Map();
+    this.onFullscreenChange = () => this.syncFullscreen();
+    this.onFullscreenError = () =>
+      this.controls?.setError("No se pudo activar la pantalla completa");
   }
 
   connectedCallback() {
@@ -49,6 +52,10 @@ export class DiscoApp extends HTMLElement {
     this.controls.setTrackInfo(first);
     this.setStatus("idle");
     this.bindEvents();
+    document.addEventListener("fullscreenchange", this.onFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", this.onFullscreenChange);
+    document.addEventListener("fullscreenerror", this.onFullscreenError);
+    this.syncFullscreen();
 
     for (const entry of DiscoApp.catalog) this.loadModule(entry).catch(() => {});
     if (!first) this.controls.setError("No hay temas disponibles");
@@ -64,6 +71,8 @@ export class DiscoApp extends HTMLElement {
     this.controls.addEventListener("strobe-intensity", (event) =>
       this.setStrobeIntensity(event.detail),
     );
+    this.controls.addEventListener("cast-help", () => this.controls.openCastHint());
+    this.controls.addEventListener("fullscreen-toggle", () => this.toggleFullscreen());
   }
 
   async togglePlayback() {
@@ -237,6 +246,33 @@ export class DiscoApp extends HTMLElement {
     this.status = status;
     this.controls?.setStatus(status);
     if (status !== "playing") this.stage?.setActive(false);
+  }
+
+  async toggleFullscreen() {
+    const root = document.documentElement;
+    const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    try {
+      if (active) {
+        if (!exit) throw new Error("Sin soporte");
+        await exit.call(document);
+      } else {
+        if (!request) {
+          this.controls.setError("Este navegador no permite pantalla completa");
+          return;
+        }
+        await request.call(root, { navigationUI: "hide" });
+      }
+      this.controls.setError("");
+    } catch {
+      this.controls.setError("No se pudo cambiar la pantalla completa");
+    }
+  }
+
+  syncFullscreen() {
+    const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    this.controls?.setFullscreen(active);
   }
 
   errorMessage(error) {

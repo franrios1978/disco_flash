@@ -157,6 +157,47 @@ export const playerControlsStyles = createSheet(`
     font-size: 0.74rem;
   }
 
+  .cast-hint {
+    flex-basis: 100%;
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid rgba(145, 132, 255, 0.3);
+    border-radius: 12px;
+    background: rgba(6, 8, 18, 0.88);
+    color: rgba(220, 226, 245, 0.86);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .cast-hint[hidden] {
+    display: none;
+  }
+
+  .cast-hint strong {
+    font-size: 0.74rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .cast-hint ol {
+    margin: 0;
+    padding-left: 1.2em;
+  }
+
+  .cast-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .cast-hint button {
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 12px;
+  }
+
   @media (max-width: 880px) {
     .panel {
       align-items: flex-start;

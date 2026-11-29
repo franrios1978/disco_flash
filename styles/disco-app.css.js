@@ -3,13 +3,19 @@ import { createSheet } from "./sheet.js";
 export const discoAppStyles = createSheet(`
   :host {
     display: block;
+    width: 100%;
+    height: 100dvh;
     min-height: 100dvh;
+    overflow: hidden;
     background: #04050a;
   }
 
   main {
     position: relative;
+    width: 100%;
+    height: 100%;
     min-height: 100dvh;
+    overflow: hidden;
     isolation: isolate;
   }
 
