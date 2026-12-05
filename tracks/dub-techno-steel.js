@@ -68,8 +68,8 @@ const PROGRESSION = [
 const SECTIONS = [
   {
     name: "Intro",
-    bars: 8,
-    layers: ["kick", "tick", "texture"],
+    bars: 2,
+    layers: ["kick"],
     cut: [900, 1200],
     delay: 0.3,
     fb: 0.5,
@@ -77,7 +77,7 @@ const SECTIONS = [
   },
   {
     name: "Pulse",
-    bars: 8,
+    bars: 14,
     layers: ["kick", "tick", "bass", "texture"],
     cut: [1000, 1400],
     delay: 0.35,

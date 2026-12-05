@@ -14,11 +14,18 @@
     "module": "./tracks/dub-techno-2.track.js"
   },
   {
-    "id": "dub-techno-deep",
-    "title": "Dub Techno Deep",
-    "subtitle": "110 BPM · Fa menor · 4:00",
-    "bpm": 110,
-    "module": "./tracks/dub-techno-deep.track.js"
+    "id": "dub-techno-3",
+    "title": "Dub Techno 3",
+    "subtitle": "116 BPM · La menor · 4:00",
+    "bpm": 116,
+    "module": "./tracks/dub-techno-3.track.js"
+  },
+  {
+    "id": "dub-techno-4",
+    "title": "Dub Techno 4",
+    "subtitle": "112 BPM · Sol menor · 4:00",
+    "bpm": 112,
+    "module": "./tracks/dub-techno-4.track.js"
   },
   {
     "id": "dub-techno-steel",
@@ -26,19 +33,5 @@
     "subtitle": "126 BPM · Do menor · 4:00",
     "bpm": 126,
     "module": "./tracks/dub-techno-steel.track.js"
-  },
-  {
-    "id": "dub-techno-pulse",
-    "title": "Dub Techno Pulse",
-    "subtitle": "132 BPM · Mi menor · 4:00",
-    "bpm": 132,
-    "module": "./tracks/dub-techno-pulse.track.js"
-  },
-  {
-    "id": "detroit-techno",
-    "title": "Detroit Techno",
-    "subtitle": "128 BPM · La menor · 4:00",
-    "bpm": 128,
-    "module": "./tracks/detroit-techno.track.js"
   }
 ]

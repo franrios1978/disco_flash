@@ -1,32 +1,30 @@
 /**
- * dub-techno-pulse.js — Dub Techno "Pulse": hipnótico, gateado y con phaser, generado con Web Audio API.
+ * dub-techno-4.js — Tema Dub Techno 4 generado 100 % con Web Audio API (sin samples).
  *
- * Duración: 132 compases a 132 BPM = 240 s (4:00) + cola de delay/reverb de 8 s.
- * Tonalidad: Mi menor (Em9 · Em9 · Cmaj7 · Bm7).
- * Carácter: acordes cortados con un gate rítmico 3-3-2 que pasan por un phaser (cadena de filtros
- *           allpass con LFO), clics y cortes de ruido repartidos por el estéreo, hi-hats en
- *           semicorcheas, delays cortos (3/16 y 1/16), hiss de cinta y barridos de ruido lentos.
- *           Rápido, repetitivo y envolvente.
+ * Duración: 112 compases a 112 BPM = 240 s (4:00) + cola de delay/reverb de 10 s.
+ * Tonalidad: Sol menor (Gm9 · Ebmaj7 · Cm9 · Dm7b5).
+ * Sonido: nocturno y profundo, pads oscuros, pulso lento, hats abiertos, bajo
+ * subacuático, ecos largos, sub drone y percusión contenida.
  *
- * USO BÁSICO (tiempo real) — misma API que el resto de temas:
- *   import { DubTechnoPulse } from './dub-techno-pulse.js';
- *   const track = new DubTechnoPulse({ volume: 0.8, onEnded: (completed) => {} });
+ * USO BÁSICO (tiempo real):
+ *   import { DubTechno4 } from './dub-techno-4.js';
+ *   const track = new DubTechno4({ volume: 0.8, onEnded: (completed) => {} });
  *   await track.start();      // debe llamarse desde un gesto del usuario (click)
  *   track.pause(); track.resume();
  *   track.stop();
  *   track.position;           // segundos transcurridos
- *   track.currentSection;     // nombre de la sección actual ('Intro', 'Gate'...)
+ *   track.currentSection;     // nombre de la sección actual ('Intro', 'Drift'...)
  *   track.analyser;           // AnalyserNode para visualizadores
  *   track.setVolume(0.5);
  *
- * USO CON TU PROPIO AudioContext / DESTINO:
- *   new DubTechnoPulse({ context: miCtx, destination: miNodoGain });
+ * USO CON TU PROPIO AudioContext / DESTINO (p. ej. dentro de una app mayor):
+ *   new DubTechno4({ context: miCtx, destination: miNodoGain });
  *
  * EXPORTAR A WAV (render offline, más rápido que el tiempo real):
- *   const buffer = await DubTechnoPulse.renderToBuffer();
+ *   const buffer = await DubTechno4.renderToBuffer();
  *   const blob = audioBufferToWav(buffer);
  *
- * Es determinista: misma `seed` => mismo resultado (los clics usan un PRNG).
+ * Es determinista: misma `seed` => mismo resultado (las variaciones "humanas" usan un PRNG).
  * Limitación: no hay seek; para cambiar de punto habría que reiniciar el scheduler.
  */
 
@@ -45,138 +43,110 @@ function mulberry32(seed) {
 }
 
 export const DEFAULTS = {
-  bpm: 132,
-  seed: 505,
+  bpm: 112,
+  seed: 1127,
   volume: 0.8,
-  tailSeconds: 8, // cola tras el último compás (delay + reverb)
+  tailSeconds: 10, // cola tras el último compás (delay + reverb)
   lookahead: 0.6, // segundos que se programan por adelantado
   tickMs: 250, // frecuencia del scheduler
 };
 
 const STEPS_PER_BAR = 16; // semicorcheas
 
-// Progresión de 4 compases. `root` es la nota del bajo; `chord`, el voicing de los acordes gateados.
+// Progresión de 4 compases
 const PROGRESSION = [
-  { root: 40, chord: [52, 55, 59, 62, 66] }, // Em9
-  { root: 40, chord: [52, 55, 59, 62, 66] }, // Em9
-  { root: 36, chord: [52, 55, 59, 60] }, // Cmaj7
-  { root: 35, chord: [50, 54, 57, 59] }, // Bm7
+  { root: 31, chord: [43, 46, 50, 53, 57] }, // Gm9
+  { root: 27, chord: [51, 55, 58, 62] }, // Ebmaj7
+  { root: 36, chord: [48, 51, 55, 58, 62] }, // Cm9
+  { root: 38, chord: [50, 53, 56, 60] }, // Dm7b5
 ];
 
-// Patrones del gate: pasos del compás en los que suena el acorde
-const GATE = {
-  a: [0, 3, 6, 8, 11, 14], // 3-3-2-3-3-2
-  b: [0, 2, 3, 6, 8, 10, 11, 14], // más denso
-  c: [0, 6, 11], // escaso
-};
-
-// Arreglo. layers: capas activas; pat: patrón del gate; cut: apertura base del filtro del acorde
-// (inicio→fin de la sección); delay/fb: envío y feedback del delay; sweep: barrido de ruido
-// en los 4 últimos compases; clicks: densidad de los clics (0‑1).
+// Arreglo: capas activas, apertura del filtro de acordes, envío al delay,
+// feedback del delay y nivel de la textura de ruido por sección.
 const SECTIONS = [
   {
     name: "Intro",
     bars: 8,
-    layers: ["kick", "clicks"],
-    pat: "c",
-    cut: [900, 1300],
-    delay: 0.3,
-    fb: 0.45,
-    clicks: 0.18,
-  },
-  {
-    name: "Gate",
-    bars: 16,
-    layers: ["kick", "hat", "bass", "stab"],
-    pat: "a",
-    cut: [1100, 1700],
-    delay: 0.4,
-    fb: 0.5,
-    clicks: 0,
-  },
-  {
-    name: "Click",
-    bars: 16,
-    layers: ["kick", "hat", "openhat", "bass", "stab", "clicks"],
-    pat: "a",
-    cut: [1400, 2200],
+    layers: ["pad", "texture"],
+    cutoff: [340, 580],
     delay: 0.45,
-    fb: 0.52,
-    clicks: 0.28,
+    fb: 0.62,
+    tex: 0.15,
+  },
+  {
+    name: "Night",
+    bars: 16,
+    layers: ["kick", "chord", "pad", "texture"],
+    cutoff: [460, 820],
+    delay: 0.55,
+    fb: 0.68,
+    tex: 0.12,
+  },
+  {
+    name: "Pulse",
+    bars: 16,
+    layers: ["kick", "hat", "chord", "bass", "pad", "texture"],
+    cutoff: [700, 1250],
+    delay: 0.6,
+    fb: 0.7,
+    tex: 0.1,
+  },
+  {
+    name: "Deep",
+    bars: 18,
+    layers: ["kick", "hat", "openhat", "chord", "bass", "pad", "rim", "texture"],
+    cutoff: [950, 1750],
+    delay: 0.66,
+    fb: 0.72,
+    tex: 0.09,
   },
   {
     name: "Drift",
     bars: 16,
-    layers: ["kick", "hat", "openhat", "bass", "sub", "stab", "pad", "clicks"],
-    pat: "b",
-    cut: [1600, 2600],
-    delay: 0.5,
-    fb: 0.55,
-    clicks: 0.25,
-    sweep: true,
+    layers: ["chord", "pad", "texture"],
+    cutoff: [880, 2400],
+    delay: 0.88,
+    fb: 0.82,
+    tex: 0.16,
   },
   {
-    name: "Break",
-    bars: 12,
-    layers: ["sub", "stab", "pad", "clicks"],
-    pat: "c",
-    cut: [1000, 3000],
-    delay: 0.7,
-    fb: 0.68,
-    clicks: 0.3,
-    sweep: true,
-  },
-  {
-    name: "Main",
-    bars: 32,
-    layers: ["kick", "hat", "openhat", "bass", "sub", "stab", "pad", "clicks"],
-    pat: "a",
-    cut: [2000, 3200],
-    delay: 0.45,
-    fb: 0.55,
-    clicks: 0.25,
+    name: "Return",
+    bars: 16,
+    layers: ["kick", "hat", "chord", "bass", "pad", "rim", "texture"],
+    cutoff: [1250, 2200],
+    delay: 0.64,
+    fb: 0.72,
+    tex: 0.08,
   },
   {
     name: "Peak",
-    bars: 16,
-    layers: ["kick", "hat", "openhat", "bass", "sub", "stab", "pad", "clicks"],
-    pat: "b",
-    cut: [2600, 3800],
-    delay: 0.5,
-    fb: 0.58,
-    clicks: 0.35,
+    bars: 12,
+    layers: ["kick", "hat", "openhat", "chord", "bass", "pad", "rim", "perc", "texture"],
+    cutoff: [1600, 2800],
+    delay: 0.7,
+    fb: 0.76,
+    tex: 0.08,
   },
   {
-    name: "Outro 1",
-    bars: 8,
-    layers: ["kick", "hat", "bass", "stab"],
-    pat: "c",
-    cut: [2000, 1000],
-    delay: 0.55,
-    fb: 0.62,
-    clicks: 0,
-  },
-  {
-    name: "Outro 2",
-    bars: 8,
-    layers: ["sub", "stab", "pad", "clicks"],
-    pat: "c",
-    cut: [1000, 600],
-    delay: 0.8,
-    fb: 0.74,
-    clicks: 0.15,
+    name: "Fade",
+    bars: 10,
+    layers: ["chord", "pad", "texture"],
+    cutoff: [1300, 400],
+    delay: 0.92,
+    fb: 0.84,
+    tex: 0.16,
   },
 ];
 
 // ───────────────────────────── Motor ─────────────────────────────
 
-export class DubTechnoPulse {
+export class DubTechno4 {
   /**
    * @param {object} [opts]
    * @param {BaseAudioContext} [opts.context]  Contexto propio (si no, se crea al llamar a start()).
    * @param {AudioNode} [opts.destination]     Nodo de salida (por defecto context.destination).
-   * @param {number} [opts.bpm=132]  Ojo: cambiar el BPM cambia la duración total.
-   * @param {number} [opts.seed=505]
+   * @param {number} [opts.bpm=112]  Ojo: cambiar el BPM cambia la duración total.
+   * @param {number} [opts.seed=1127]
    * @param {number} [opts.volume=0.8]
    * @param {(completed:boolean)=>void} [opts.onEnded]
    */
@@ -279,10 +249,10 @@ export class DubTechnoPulse {
   static async renderToBuffer(opts = {}) {
     const o = { ...DEFAULTS, ...opts };
     const sr = opts.sampleRate || 44100;
-    const probe = new DubTechnoPulse({ ...o, context: {} });
+    const probe = new DubTechno4({ ...o, context: {} });
     const total = probe.duration + o.tailSeconds;
     const ctx = new OfflineAudioContext(2, Math.ceil(total * sr), sr);
-    const eng = new DubTechnoPulse({ ...o, context: ctx });
+    const eng = new DubTechno4({ ...o, context: ctx });
     eng._init(0);
     for (let s = 0; s < eng.totalSteps; s++) eng._scheduleStep(s);
     return ctx.startRendering();
@@ -360,52 +330,52 @@ export class DubTechnoPulse {
     const nd = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = this.rng() * 2 - 1;
 
-    // Cadena de salida: mix → HP 30 Hz → recorte de nivel → compresor → volumen → analizador
+    // Cadena de salida: mix → compresor → volumen → analizador → destino
     this.mix = g(1);
-    const subCut = filt("highpass", 30, 0.7);
-    const trim = g(0.8); // margen de nivel
     this.comp = ctx.createDynamicsCompressor();
-    this.comp.threshold.value = -14;
-    this.comp.knee.value = 16;
-    this.comp.ratio.value = 3.5;
-    this.comp.attack.value = 0.006;
-    this.comp.release.value = 0.16;
+    this.comp.threshold.value = -16;
+    this.comp.knee.value = 20;
+    this.comp.ratio.value = 3;
+    this.comp.attack.value = 0.01;
+    this.comp.release.value = 0.25;
     this.out = g(this.opts.volume);
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 2048;
-    this.mix.connect(subCut);
-    subCut.connect(trim);
-    trim.connect(this.comp);
+    this.mix.connect(this.comp);
     this.comp.connect(this.out);
     this.out.connect(this.analyser);
     this.analyser.connect(this.opts.destination || ctx.destination);
 
-    // Reverb tipo plate, brillante y corta
+    // Reverb (IR sintética oscura)
     this.reverbIn = g(1);
+    const predelay = ctx.createDelay(0.5);
+    predelay.delayTime.value = 0.11;
     const conv = ctx.createConvolver();
-    conv.buffer = this._makeImpulse(1.8, 2.6);
-    const reverbOut = g(0.4);
-    this.reverbIn.connect(conv);
+    conv.buffer = this._makeImpulse(5.2, 2.0);
+    const reverbOut = g(0.58);
+    this.reverbIn.connect(predelay);
+    predelay.connect(conv);
     conv.connect(reverbOut);
     reverbOut.connect(this.mix);
 
-    // Delay estéreo corto: 3/16 (izq) y 1/16 (der), lazo con LP + HP
+    // Delay dub estéreo: 3/16 (izq), 1/4 (der) y 1/2 (centro), con LP + HP en el lazo
     this.delayIn = g(1);
-    const delayOut = g(0.8);
+    const delayOut = g(0.85);
     delayOut.connect(this.mix);
-    const delayToRev = g(0.2);
+    const delayToRev = g(0.35);
     delayOut.connect(delayToRev);
     delayToRev.connect(this.reverbIn);
     this.delayFb = [];
     [
-      [this.beat * 0.75, -0.6],
-      [this.beat * 0.25, 0.6],
+      [this.beat * 0.5, -0.7],
+      [this.beat * 0.75, 0.7],
+      [this.beat * 1.5, 0],
     ].forEach(([time, pan]) => {
       const d = ctx.createDelay(4);
       d.delayTime.value = time;
-      const lp = filt("lowpass", 3200, 0.5);
-      const hp = filt("highpass", 240, 0.7);
-      const fb = g(0.5);
+      const lp = filt("lowpass", 2000, 0.5);
+      const hp = filt("highpass", 140, 0.7);
+      const fb = g(0.58);
       const p = ctx.createStereoPanner();
       p.pan.value = pan;
       this.delayIn.connect(d);
@@ -418,81 +388,93 @@ export class DubTechnoPulse {
       this.delayFb.push(fb);
     });
 
-    // Kick con saturación ligera
+    // Buses
     this.kickBus = g(1);
-    const shaper = ctx.createWaveShaper();
-    const curve = new Float32Array(1024);
-    const norm = Math.tanh(1.6);
-    for (let i = 0; i < 1024; i++) curve[i] = Math.tanh((i / 512 - 1) * 1.6) / norm;
-    shaper.curve = curve;
-    shaper.oversample = "2x";
-    this.kickBus.connect(shaper);
-    shaper.connect(this.mix);
+    this.kickBus.connect(this.mix);
 
-    // Hi-hats
     this.drumBus = g(0.8);
     this.drumBus.connect(this.mix);
-    const drumRev = g(0.1);
+    const drumRev = g(0.15);
     this.drumBus.connect(drumRev);
     drumRev.connect(this.reverbIn);
 
-    // Clics y cortes: cada uno con su panorama; envío al delay
-    this.clickBus = g(1);
-    this.clickBus.connect(this.mix);
-    const clickDelay = g(0.4);
-    this.clickBus.connect(clickDelay);
-    clickDelay.connect(this.delayIn);
+    this.percSend = g(0.5); // rim/perc → delay
+    this.percSend.connect(this.delayIn);
 
-    // "Sidechain" falso
+    // "Sidechain" falso: bajo, pad, acordes (seco) y textura pasan por aquí
     this.duck = g(1);
     this.duck.connect(this.mix);
 
-    // Bajo y sub
-    this.bassBus = g(1);
-    this.bassBus.connect(this.duck);
+    // Bajo
+    this.bassLP = filt("lowpass", 240, 0.7);
+    this.bassLP.connect(this.duck);
 
-    // Acordes con phaser: 4 filtros allpass en serie con LFO compartido, mezclados con la señal seca
-    this.stabBus = g(1);
-    const dry = g(0.6);
-    const wet = g(0.7);
-    this.stabBus.connect(dry);
-    dry.connect(this.duck);
-    let node = this.stabBus;
-    const stages = [];
-    for (let i = 0; i < 4; i++) {
-      const ap = filt("allpass", 700 + i * 400, 0.8);
-      node.connect(ap);
-      node = ap;
-      stages.push(ap);
-    }
-    node.connect(wet);
-    wet.connect(this.duck);
-    const phaseLfo = ctx.createOscillator();
-    phaseLfo.frequency.value = 0.17;
-    const phaseAmt = g(600);
-    phaseLfo.connect(phaseAmt);
-    stages.forEach((ap) => phaseAmt.connect(ap.frequency));
-    this._persistent.push(phaseLfo);
-    this.stabDelaySend = g(0.4);
-    this.stabBus.connect(this.stabDelaySend);
-    this.stabDelaySend.connect(this.delayIn);
-    const stabRev = g(0.2);
-    this.stabBus.connect(stabRev);
-    stabRev.connect(this.reverbIn);
+    // Acordes: filtro lento automatizado + envíos a delay y reverb
+    this.chordFilter = filt("lowpass", 620, 3.2);
+    this.chordFilter.connect(this.duck);
+    this.chordDelaySend = g(0.55);
+    this.chordFilter.connect(this.chordDelaySend);
+    this.chordDelaySend.connect(this.delayIn);
+    const chordRev = g(0.4);
+    this.chordFilter.connect(chordRev);
+    chordRev.connect(this.reverbIn);
 
-    // Hiss de cinta constante
-    const hissSrc = ctx.createBufferSource();
-    hissSrc.buffer = this.noiseBuf;
-    hissSrc.loop = true;
-    const hissHP = filt("highpass", 5000, 0.7);
-    const hissGain = g(0);
-    hissSrc.connect(hissHP);
-    hissHP.connect(hissGain);
-    hissGain.connect(this.mix);
-    this._persistent.push(hissSrc);
+    // Pad con LFO lento sobre el filtro y la amplitud
+    this.padFilter = filt("lowpass", 700, 0.9);
+    const padOut = g(0.9);
+    this.padFilter.connect(padOut);
+    padOut.connect(this.duck);
+    const padRev = g(0.5);
+    padOut.connect(padRev);
+    padRev.connect(this.reverbIn);
+    const padLfo = ctx.createOscillator();
+    padLfo.frequency.value = 0.028;
+    const padLfoAmt = g(560);
+    padLfo.connect(padLfoAmt);
+    padLfoAmt.connect(this.padFilter.frequency);
+    const padAmpLfo = ctx.createOscillator();
+    padAmpLfo.frequency.value = 0.05;
+    const padAmpLfoAmt = g(0.09);
+    padAmpLfo.connect(padAmpLfoAmt);
+    padAmpLfoAmt.connect(padOut.gain);
+
+    // Textura: ruido en bucle filtrado con barrido lento
+    const texSrc = ctx.createBufferSource();
+    texSrc.buffer = this.noiseBuf;
+    texSrc.loop = true;
+    const texBP = filt("bandpass", 900, 0.8);
+    this.texGain = g(0);
+    texSrc.connect(texBP);
+    texBP.connect(this.texGain);
+    this.texGain.connect(this.duck);
+    const texRev = g(0.7);
+    this.texGain.connect(texRev);
+    texRev.connect(this.reverbIn);
+    const texLfo = ctx.createOscillator();
+    texLfo.frequency.value = 0.025;
+    const texLfoAmt = g(700);
+    texLfo.connect(texLfoAmt);
+    texLfoAmt.connect(texBP.frequency);
+
+    const drone = ctx.createOscillator();
+    drone.type = "sine";
+    drone.frequency.value = midiToHz(31);
+    const droneGain = g(0.018);
+    const droneFilter = filt("lowpass", 130, 0.8);
+    drone.connect(droneGain);
+    droneGain.connect(droneFilter);
+    droneFilter.connect(this.duck);
+    const droneLfo = ctx.createOscillator();
+    droneLfo.frequency.value = 0.02;
+    const droneLfoAmt = g(0.009);
+    droneLfo.connect(droneLfoAmt);
+    droneLfoAmt.connect(droneGain.gain);
 
     const t0 = this.t0;
-    [phaseLfo, hissSrc].forEach((n) => n.start(t0));
+    [padLfo, padAmpLfo, texSrc, texLfo, drone, droneLfo].forEach((n) => {
+      n.start(t0);
+      this._persistent.push(n);
+    });
   }
 
   _makeImpulse(seconds, decay) {
@@ -504,22 +486,25 @@ export class DubTechnoPulse {
       const d = buf.getChannelData(ch);
       let lp = 0;
       for (let i = 0; i < len; i++) {
-        lp += (this.rng() * 2 - 1 - lp) * 0.5;
+        lp += (this.rng() * 2 - 1 - lp) * 0.3; // oscurece la cola
         d[i] = lp * Math.pow(1 - i / len, decay);
       }
     }
     return buf;
   }
 
-  /** Automatización por secciones (delay, feedback, barridos, fade final). */
+  /** Automatización por secciones (filtro, delay, textura, fade final). */
   _setupSong() {
     const { t0, barDur } = this;
+    const cf = this.chordFilter.frequency;
     this.sections.forEach((sec) => {
       const a = t0 + sec.startBar * barDur;
       const b = t0 + sec.endBar * barDur;
-      this.stabDelaySend.gain.setTargetAtTime(sec.delay, a, 0.3);
+      cf.setValueAtTime(sec.cutoff[0], a);
+      cf.exponentialRampToValueAtTime(sec.cutoff[1], b);
+      this.chordDelaySend.gain.setTargetAtTime(sec.delay, a, 0.3);
       this.delayFb.forEach((fb) => fb.gain.setTargetAtTime(sec.fb, a, 0.3));
-      if (sec.sweep) this._sweep(b - 4 * barDur, 4 * barDur);
+      this.texGain.gain.setTargetAtTime(0, a, 0.5);
     });
     const end = t0 + this.duration;
     this.out.gain.setValueAtTime(this.opts.volume, end);
@@ -537,53 +522,68 @@ export class DubTechnoPulse {
     const prog = PROGRESSION[bar % 4];
     const rng = this.rng;
 
-    // Kick a negras
+    // Kick suave a negras
     if (L.has("kick") && st % 4 === 0) {
-      this._kick(t, 0.95);
+      this._kick(t, 0.78);
       this._duckAt(t);
     }
 
-    // Hi-hat cerrado en semicorcheas impares
-    if (L.has("hat") && st % 2 === 1) {
-      this._hat(t, (st % 4 === 3 ? 0.18 : 0.1) * (0.85 + rng() * 0.3), 0.03);
+    // Hat cerrado en los contratiempos
+    if (L.has("hat") && st % 4 === 2) {
+      this._hat(t, 0.1 + rng() * 0.03, 0.035);
     }
 
-    // Hi-hat abierto en los contratiempos
-    if (L.has("openhat") && st % 4 === 2) {
-      this._hat(t, 0.14 * (0.85 + rng() * 0.3), 0.12);
+    // Hat abierto en el último contratiempo del compás
+    if (L.has("openhat") && st % 8 === 6) {
+      this._hat(t, 0.13 + rng() * 0.03, 0.2);
     }
 
-    // Bajo corto en contratiempos
-    if (L.has("bass") && st % 4 === 2) {
-      this._bass(t, prog.root, this.stepDur * 1.2, 0.55);
+    // Bajo subacuático y espaciado
+    if (L.has("bass")) {
+      const pattern =
+        bar % 4 === 3
+          ? [
+              [2, 3],
+              [8, 2],
+              [12, 2],
+            ]
+          : [
+              [2, 3],
+              [10, 2],
+            ];
+      for (const [pst, len] of pattern) {
+        if (st === pst) this._bass(t, prog.root, len * this.stepDur * 0.9, 0.46 + rng() * 0.08);
+      }
     }
 
-    // Sub largo: una nota por compás
-    if (L.has("sub") && st === 0) {
-      this._bass(t, prog.root, this.barDur * 0.97, 0.45);
+    // Acordes oscuros con eco de negra con puntillo
+    if (L.has("chord")) {
+      if (st === 0) {
+        this._stab(t, prog.chord, 0.68, 0.5);
+        this._stab(t + this.beat * 0.75, prog.chord, 0.34, 0.36);
+      }
+      if (st === 8) this._stab(t, prog.chord, 0.48, 0.4);
+      if (bar % 4 === 2 && st === 14) this._stab(t, prog.chord, 0.36, 0.3);
     }
 
-    // Acordes con gate rítmico (3-3-2) y filtro que sigue la sección
-    if (L.has("stab") && GATE[sec.pat].includes(st)) {
-      const cut = sec.cut[0] + (sec.cut[1] - sec.cut[0]) * ((bar - sec.startBar) / sec.bars);
-      this._stab(t, prog.chord, st === 0 ? 0.9 : st === 8 ? 0.75 : 0.6, this.stepDur * 0.8, cut);
-    }
-
-    // Pad que también pasa por el phaser
+    // Pad sostenido, una nota por compás con solape largo
     if (L.has("pad") && st === 0) {
-      this._pad(t, prog.chord, this.barDur + 1.2);
+      this._pad(t, prog.chord, this.barDur + 3);
     }
 
-    // Clics y cortes en pasos que no coinciden con el kick
-    if (L.has("clicks") && st % 4 !== 0 && rng() < sec.clicks) {
-      this._click(t);
+    // Rim y percusión esporádicos
+    if (L.has("rim") && st === 14 && bar % 2 === 1) {
+      this._rim(t, 0.38 + rng() * 0.1);
+    }
+    if (L.has("perc") && st === 7 && bar % 4 === 3) {
+      this._perc(t, 220, 0.24);
     }
   }
 
   _duckAt(t) {
     const p = this.duck.gain;
-    p.setValueAtTime(0.5, t);
-    p.linearRampToValueAtTime(1, t + 0.15);
+    p.setValueAtTime(0.28, t);
+    p.linearRampToValueAtTime(1, t + 0.38);
   }
 
   // ─────────── Voces ───────────
@@ -593,18 +593,19 @@ export class DubTechnoPulse {
     const o = ctx.createOscillator();
     const e = ctx.createGain();
     o.type = "sine";
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(52, t + 0.03);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.3);
+    o.frequency.setValueAtTime(120, t);
+    o.frequency.exponentialRampToValueAtTime(46, t + 0.1);
+    o.frequency.exponentialRampToValueAtTime(36, t + 0.55);
     e.gain.setValueAtTime(0.0001, t);
-    e.gain.linearRampToValueAtTime(vel, t + 0.002);
-    e.gain.exponentialRampToValueAtTime(vel * 0.5, t + 0.09);
-    e.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+    e.gain.linearRampToValueAtTime(vel, t + 0.006);
+    e.gain.exponentialRampToValueAtTime(vel * 0.45, t + 0.2);
+    e.gain.exponentialRampToValueAtTime(0.0001, t + 0.78);
     o.connect(e);
     e.connect(this.kickBus);
     o.start(t);
-    o.stop(t + 0.42);
-    this._noise(t, 0.01, this.kickBus, { type: "bandpass", freq: 3500, q: 0.8, gain: 0.18 * vel });
+    o.stop(t + 0.82);
+    // click suave
+    this._noise(t, 0.012, this.kickBus, { type: "bandpass", freq: 2400, q: 0.8, gain: 0.06 * vel });
   }
 
   _noise(
@@ -633,133 +634,111 @@ export class DubTechnoPulse {
   }
 
   _hat(t, vel, dur) {
-    this._noise(t, dur, this.drumBus, { type: "highpass", freq: 7500, q: 0.7, gain: vel });
+    this._noise(t, dur, this.drumBus, { type: "highpass", freq: 8000, q: 0.7, gain: vel });
   }
 
-  /** Clic: ráfaga muy corta de ruido de banda estrecha, con frecuencia y panorama aleatorios. */
-  _click(t) {
+  _rim(t, vel) {
     const ctx = this.ctx;
-    const pan = ctx.createStereoPanner();
-    pan.pan.value = this.rng() * 1.6 - 0.8;
-    pan.connect(this.clickBus);
-    this._noise(t, 0.012, pan, {
-      type: "bandpass",
-      freq: 2000 + this.rng() * 7000,
-      q: 4,
-      gain: 0.12 + this.rng() * 0.08,
-    });
+    const e = this._noise(t, 0.05, this.drumBus, { type: "bandpass", freq: 2500, q: 6, gain: vel });
+    e.connect(this.percSend);
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(900, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vel * 0.4, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(g);
+    g.connect(this.drumBus);
+    g.connect(this.percSend);
+    o.start(t);
+    o.stop(t + 0.08);
   }
 
-  /** Bajo / sub: seno + triángulo filtrado. */
+  _perc(t, freq, vel) {
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(freq * 1.5, t);
+    o.frequency.exponentialRampToValueAtTime(freq, t + 0.08);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vel, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g);
+    g.connect(this.drumBus);
+    g.connect(this.percSend);
+    o.start(t);
+    o.stop(t + 0.25);
+  }
+
   _bass(t, midi, dur, vel) {
     const ctx = this.ctx;
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 240;
-    lp.Q.value = 0.7;
     const e = ctx.createGain();
     e.gain.setValueAtTime(0.0001, t);
-    e.gain.linearRampToValueAtTime(vel, t + 0.008);
+    e.gain.linearRampToValueAtTime(vel, t + 0.012);
     e.gain.setValueAtTime(vel, t + dur);
-    e.gain.linearRampToValueAtTime(0.0001, t + dur + 0.08);
-    lp.connect(e);
-    e.connect(this.bassBus);
-    [
-      ["sine", 1],
-      ["triangle", 0.3],
-    ].forEach(([type, gain]) => {
+    e.gain.linearRampToValueAtTime(0.0001, t + dur + 0.1);
+    e.connect(this.bassLP);
+    ["triangle", "sine"].forEach((type) => {
       const o = ctx.createOscillator();
-      const og = ctx.createGain();
       o.type = type;
       o.frequency.value = midiToHz(midi);
-      og.gain.value = gain;
-      o.connect(og);
-      og.connect(lp);
+      o.connect(e);
       o.start(t);
-      o.stop(t + dur + 0.1);
+      o.stop(t + dur + 0.15);
     });
   }
 
-  /** Acorde gateado: sierras con filtro que se cierra en cada golpe. */
-  _stab(t, notes, vel, len, cut) {
+  _stab(t, notes, vel, len) {
     const ctx = this.ctx;
     const pre = ctx.createGain();
-    pre.gain.value = 0.05;
+    pre.gain.value = 0.055;
     const f = ctx.createBiquadFilter();
     f.type = "lowpass";
-    f.Q.value = 2;
-    f.frequency.setValueAtTime(cut * 1.5, t);
-    f.frequency.exponentialRampToValueAtTime(Math.max(300, cut * 0.5), t + len);
+    f.Q.value = 1.8;
+    f.frequency.setValueAtTime(2200, t);
+    f.frequency.exponentialRampToValueAtTime(380, t + len + 0.8);
     const e = ctx.createGain();
     e.gain.setValueAtTime(0.0001, t);
-    e.gain.linearRampToValueAtTime(vel, t + 0.002);
-    e.gain.setValueAtTime(vel, t + len * 0.6);
-    e.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.05);
+    e.gain.linearRampToValueAtTime(vel, t + 0.02);
+    e.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.4);
     pre.connect(f);
     f.connect(e);
-    e.connect(this.stabBus);
+    e.connect(this.chordFilter);
     for (const n of notes) {
-      for (const d of [-6, 6]) {
+      for (const d of [-9, 9]) {
         const o = ctx.createOscillator();
         o.type = "sawtooth";
         o.frequency.value = midiToHz(n);
         o.detune.value = d;
         o.connect(pre);
         o.start(t);
-        o.stop(t + len + 0.08);
+        o.stop(t + len + 0.5);
       }
     }
   }
 
   _pad(t, notes, dur) {
     const ctx = this.ctx;
-    const level = 0.018;
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 1500;
-    lp.Q.value = 0.7;
-    lp.connect(this.stabBus);
+    const level = 0.022;
     for (const n of notes) {
-      for (const d of [-9, 9]) {
+      for (const d of [-14, 0, 14]) {
         const o = ctx.createOscillator();
         const e = ctx.createGain();
         o.type = "sawtooth";
         o.frequency.value = midiToHz(n);
         o.detune.value = d;
         e.gain.setValueAtTime(0.0001, t);
-        e.gain.linearRampToValueAtTime(level, t + 0.6);
-        e.gain.setValueAtTime(level, t + dur - 0.9);
+        e.gain.linearRampToValueAtTime(level, t + 1.8);
+        e.gain.setValueAtTime(level, t + dur - 2.5);
         e.gain.linearRampToValueAtTime(0.0001, t + dur);
         o.connect(e);
-        e.connect(lp);
+        e.connect(this.padFilter);
         o.start(t);
-        o.stop(t + dur + 0.05);
+        o.stop(t + dur + 0.1);
       }
     }
-  }
-
-  /** Barrido de ruido ascendente, suave y con reverb (transición). */
-  _sweep(t, dur) {
-    const ctx = this.ctx;
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.loop = true;
-    const f = ctx.createBiquadFilter();
-    f.type = "bandpass";
-    f.Q.value = 0.7;
-    f.frequency.setValueAtTime(400, t);
-    f.frequency.exponentialRampToValueAtTime(6000, t + dur);
-    const e = ctx.createGain();
-    e.gain.setValueAtTime(0.0001, t);
-    e.gain.exponentialRampToValueAtTime(0.12, t + dur);
-    e.gain.linearRampToValueAtTime(0.0001, t + dur + 0.05);
-    src.connect(f);
-    f.connect(e);
-    e.connect(this.mix);
-    e.connect(this.reverbIn);
-    e.connect(this.delayIn);
-    src.start(t);
-    src.stop(t + dur + 0.1);
   }
 }
 

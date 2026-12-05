@@ -8,7 +8,7 @@ Objetivo: página web de música techno generada con Web Audio API cuya pantalla
 
 ## 1. Estado actual
 
-Proyecto implementado con seis temas seleccionables y encadenables.
+Proyecto implementado con cinco temas seleccionables y encadenables.
 
 - Runtime: JavaScript vanilla moderno, ESM, sin dependencias.
 - Herramientas de desarrollo: `servor`, `oxfmt` y `oxlint` (solo devDependencies).
@@ -16,7 +16,7 @@ Proyecto implementado con seis temas seleccionables y encadenables.
 - Estilos encapsulados con `CSSStyleSheet`, `replaceSync()` y `adoptedStyleSheets`.
 - Markup interno de los componentes inyectado con `setHTMLUnsafe()` desde strings literales de confianza.
 - Import attributes usados en `src/main.js` con `import catalog ... with { type: "json" }`.
-- Seis temas integrados: Dub Techno, 120 BPM, Re menor, 4:00; Dub Techno 2, 118 BPM, Do menor, 4:00; Dub Techno Deep, 110 BPM, Fa menor, 4:00; Dub Techno Steel, 126 BPM, Do menor, 4:00; Dub Techno Pulse, 132 BPM, Mi menor, 4:00; y Detroit Techno, 128 BPM, La menor, 4:00; todos sintetizados en tiempo real.
+- Cinco temas integrados: Dub Techno, 120 BPM, Re menor, 4:00; Dub Techno 2, 118 BPM, Do menor, 4:00; Dub Techno 3, 116 BPM, La menor, 4:00; Dub Techno 4, 112 BPM, Sol menor, 4:00; y Dub Techno Steel, 126 BPM, Do menor, 4:00; todos sintetizados en tiempo real.
 - Strobe teñido/techno con destello central (`.flash` y `.core`) solo cuando el análisis detecta el bombo; el resto (grid, orbe, `burst`, anillo, túnel y ondas) sigue el pulso por beat. Colores HSL reactivos e intensidad por defecto al máximo (1.0).
 - Interfaz mínima: tema anterior/siguiente, play/pausa, botón TV, volumen, selector de tema, interruptor de strobe e intensidad.
 - Los temas se encadenan automáticamente en bucle: al terminar uno entra el siguiente y al terminar el último vuelve al primero.
@@ -55,42 +55,36 @@ src/
     dub-techno.track.js              Adaptador con la interfaz común de tema.
     dub-techno-2.js                  Motor Dub Techno 2, atmosférico, nuevo.
     dub-techno-2.track.js            Adaptador con la interfaz común de tema.
-    dub-techno-deep.js               Motor Dub Techno Deep, movido desde src/varios.
-    dub-techno-deep.track.js         Adaptador con la interfaz común de tema.
+    dub-techno-3.js                  Motor Dub Techno 3, abisal con campanas, nuevo.
+    dub-techno-3.track.js            Adaptador con la interfaz común de tema.
+    dub-techno-4.js                  Motor Dub Techno 4, nocturno y oscuro, nuevo.
+    dub-techno-4.track.js            Adaptador con la interfaz común de tema.
     dub-techno-steel.js              Motor Dub Techno Steel, movido desde src/varios.
     dub-techno-steel.track.js        Adaptador con la interfaz común de tema.
-    dub-techno-pulse.js              Motor Dub Techno Pulse, movido desde src/varios.
-    dub-techno-pulse.track.js        Adaptador con la interfaz común de tema.
-    detroit-techno.js                Motor Detroit, movido desde src/varios.
-    detroit-techno.track.js          Adaptador con la interfaz común de tema.
   varios/
     index.html                       Demo original conservada como referencia.
-    demo-detroit.html                Demo de Detroit conservada como referencia.
-    demo-dub-deep.html               Demo de Dub Deep conservada como referencia.
     demo-dub-steel.html              Demo de Dub Steel conservada como referencia.
-    demo-dub-pulse.html              Demo de Dub Pulse conservada como referencia.
     Notas_para_agentes.txt           Este documento.
 ```
 
 Notas sobre el motor:
 
 - `src/tracks/dub-techno.js` conserva la lógica musical original.
-- Las capas de ruido continuo (`texture` en cinco motores, `hiss` en Pulse, más `wash` y `crackle` en Dub Deep) están silenciadas con `setTargetAtTime(0, ...)` o con ganancia 0 al crear el nodo, para eliminar el hiss tipo arena; el grafo y los buffers siguen ahí para restaurarlas fácilmente. Los sonidos de percusión ruidosa (hats, kicks, claps, risers y crashes) no se tocaron.
+- Las capas de ruido continuo (`texture` en los cinco motores) están silenciadas con `setTargetAtTime(0, ...)` o con ganancia 0 al crear el nodo, para eliminar el hiss tipo arena; el grafo y los buffers siguen ahí para restaurarlas fácilmente. Los sonidos de percusión ruidosa (hats, kicks, claps, risers y crashes) no se tocaron.
 - `src/varios/index.html` se actualizó para importar `../tracks/dub-techno.js`.
 - `src/tracks/dub-techno-2.js` deriva del Dub original pero es atmosférico: 118 compases a 118 BPM, progresión Cm9 · Abmaj7 · Ebmaj9 · Bb6/9, pads lentos, sub drone, delay triple con ecos dotted-eighth y reverb más largo.
 - `src/tracks/dub-techno-2.track.js` expone `metadata` con `id: "dub-techno-2"` y la misma API de tema.
-- `src/tracks/dub-techno-deep.js` es oceánico y cálido: 110 compases a 110 BPM, progresión Fm9 · Dbmaj7 · Abmaj7 · Cm7, kick suave, escobillas, sub-bajo largo, pads con tape wobble, campanas FM, crujido de vinilo y olas de ruido; secciones Intro · Drift · Flow · Deep · Tide · Return · Outro.
+- `src/tracks/dub-techno-3.js` sigue la familia atmosférica de Dub Techno 2 pero es más abisal: 116 compases a 116 BPM, progresión Am9 · Fmaj7 · Dm9 · Em7, campanas lejanas, bajo rodante, delay estéreo triple, sub drone en La1 y secciones Intro · Rising · Bell · Flow · Suspended · Return · Horizon · Fade.
+- `src/tracks/dub-techno-4.js` es la variante nocturna y oscura: 112 compases a 112 BPM, progresión Gm9 · Ebmaj7 · Cm9 · Dm7b5, pads oscuros con más detune, hats abiertos, bajo subacuático, reverb más larga, sub drone en Sol1 y secciones Intro · Night · Pulse · Deep · Drift · Return · Peak · Fade.
+- `src/tracks/dub-techno-3.track.js` y `src/tracks/dub-techno-4.track.js` exponen `metadata` con sus ids y la API común.
 - `src/tracks/dub-techno-steel.js` es frío y metálico: 126 compases a 126 BPM, progresión Cm7 · Cm7 · Abmaj7 · Gm7, kick seco, stabs resonantes, pings metálicos, rim/toms con delays cruzados de 5/16 y 3/16, bajo en contratiempos y vapor de ruido; secciones Intro · Pulse · Chord · Steel · Echo · Machine · Rust · Outro 1 · Outro 2.
-- Ambos motores nuevos mantienen la API común: `start()`, `pause()`, `resume()`, `stop()`, `setVolume()`, `position`, `bpm`, `playing`, `analyser` y `onEnded(completed)`. Se corrigió el nombre duplicado `_tick` de Dub Deep: el generador de percusión pasó a `_hatTick()` para no sobrescribir el scheduler.
-- `src/tracks/detroit-techno.js` conserva el motor Detroit aportado en `src/varios`.
-- `src/varios/demo-detroit.html` se actualizó para importar `../tracks/detroit-techno.js`.
-- `src/tracks/dub-techno-pulse.js` es hipnótico y gateado: 132 compases a 132 BPM, progresión Em9 · Em9 · Cmaj7 · Bm7, acordes cortados 3-3-2 con phaser, clics estéreo, delays de 3/16 y 1/16, hiss de cinta silenciado y secciones Intro · Gate · Click · Drift · Break · Main · Peak · Outro 1 · Outro 2.
-- `src/varios/demo-dub-deep.html` importa `../tracks/dub-techno-deep.js`, `src/varios/demo-dub-steel.html` importa `../tracks/dub-techno-steel.js` y `src/varios/demo-dub-pulse.html` importa `../tracks/dub-techno-pulse.js`.
+- Los motores mantienen la API común: `start()`, `pause()`, `resume()`, `stop()`, `setVolume()`, `position`, `bpm`, `playing`, `analyser` y `onEnded(completed)`.
+- `src/varios/demo-dub-steel.html` importa `../tracks/dub-techno-steel.js`.
 - Se cambiaron dos `catch (_)` por `catch {}` en cada motor para eliminar advertencias del linter; no afecta al audio.
 
 ## 3. Decisiones acordadas
 
-- Arquitectura preparada para más temas; ahora hay seis seleccionables desde la UI.
+- Arquitectura preparada para más temas; ahora hay cinco seleccionables desde la UI.
 - Web Components nativos, sin frameworks.
 - Dependencias de runtime: ninguna.
 - APIs modernas obligatorias: `CSSStyleSheet`, `setHTMLUnsafe()` e import attributes con `with`.
@@ -154,7 +148,7 @@ playing     booleano
 - `StrobeStage.setTrack(track)` recibe el tema activo.
 - `render()` calcula `beat = track.position / (60 / track.bpm)`.
 - `--flash` recupera la envolvente por beat (`Math.exp(-sinceBeat / 0.18) ** 0.65` con acento) para grid, orbe, `burst` y anillo, pero permanece en 0 hasta que `kickStarted` se activa con el primer ataque real; así no hay destello durante el lead-in de 30 ms del scheduler. El destello central (`.flash` y `.core`) usa `--kick`, alimentado solo por `kickPulse`.
-- `updateKick()` detecta ataques reales de bombo con flujo espectral de la banda baja (comparando `lowSpectrum` con el frame anterior) y dispara `kickPulse = 1`, que decae con `FLASH_DECAY = 0.18`. El ataque debe caer a ±80 ms de una negra (`KICK_BEAT_WINDOW`), superar `max(0.02, media móvil * 2.2)`, tener energía baja `> 0.28` y respetar 0.8 negra refractaria. `track.hasKick` (getter nuevo en los seis motores) bloquea el centro en secciones sin capa `kick`; si faltan 1.8 negras (`KICK_TIMEOUT_BARS = 0.45` compases) `--kick` vuelve a 0.
+- `updateKick()` detecta ataques reales de bombo con flujo espectral de la banda baja (comparando `lowSpectrum` con el frame anterior) y dispara `kickPulse = 1`, que decae con `FLASH_DECAY = 0.18`. El ataque debe caer a ±80 ms de una negra (`KICK_BEAT_WINDOW`), superar `max(0.02, media móvil * 2.2)`, tener energía baja `> 0.28` y respetar 0.8 negra refractaria. `track.hasKick` (getter nuevo en los cinco motores) bloquea el centro en secciones sin capa `kick`; si faltan 1.8 negras (`KICK_TIMEOUT_BARS = 0.45` compases) `--kick` vuelve a 0.
 - Tres ondas expansivas usan los retardos dub `0`, `3/16` y `3/8` de negra (`DUB_DELAYS = [0, 0.75, 1.5]`) con `WAVE_DECAY = 0.26`.
 - El acento por compás usa `BEATS_PER_BAR = 4`, `BAR_DECAY = 0.34` y exponente `1.35`: refuerza `--flash`, la escala del túnel y el anillo en la primera negra de cada compás; el centro ya no depende de él, solo del bombo detectado.
 - `updateEnergy()` lee `track.analyser` con `getByteFrequencyData()`; la energía baja modula grid/orbe y el tono del túnel/calidoscopio, la alta modula su saturación y `groove` (suavizado de la alta) da respiración extra a túnel, núcleo, ondas y grid cuando no hay bombo.
@@ -204,7 +198,7 @@ No hay `typecheck` porque el proyecto es JavaScript puro.
 - `pnpm format`: correcto, 14 archivos procesados.
 - `pnpm lint`: correcto, sin errores ni advertencias.
 - `node --input-type=module` importando `catalog.json` con `with { type: "json" }`: correcto en Node v24.19.0.
-- Carga dinámica de los seis adapters y comprobación de `nextTrackId()`: correcto; el ciclo es Dub → Dub 2 → Deep → Steel → Pulse → Detroit → Dub.
+- Carga dinámica de los cinco adapters y comprobación de `nextTrackId()`: correcto; el ciclo es Dub → Dub 2 → Dub 3 → Dub 4 → Steel → Dub.
 - Servidor de desarrollo comprobado en el puerto 1235 porque el 1234 estaba ocupado: `index.html`, `main.js` y `catalog.json` se sirven correctamente.
 - `catalog.json` se sirve con `content-type: application/json`.
 - Queda pendiente la validación humana auditiva/visual en navegador real y en dispositivo móvil.
@@ -274,6 +268,14 @@ No hay `typecheck` porque el proyecto es JavaScript puro.
 - D46 — El usuario quiso compartir la web desde un móvil con una Smart TV con Chromecast, en pantalla completa. Se añadió un botón TV en `.transport` (`player-controls.js`) que abre una ayuda con los pasos de duplicación y un botón “PANTALLA COMPLETA”; `DiscoApp` gestiona `requestFullscreen()`/`exitFullscreen()` (con prefijo webkit), `fullscreenchange` y `fullscreenerror`, y el botón pasa a SALIR cuando ya está en fullscreen. La ayuda suspende el dim de 10 s mientras está abierta. `global.css`, `disco-app.css.js` y `strobe-stage.css.js` pasan a `height`/`100dvh` con `overflow: hidden` para que no haya barras al duplicar. `manifest.webmanifest` añade `display_override: ["fullscreen", "standalone"]` y `sw.js` sube la caché a `v2` para refrescar los assets. La duplicación en sí sigue iniciándose desde Android/Chrome, no desde JS. `pnpm format` y `pnpm lint` pasan; queda pendiente la prueba real en móvil + Chromecast.
 
 - D47 — El usuario pidió que en el primer tema Dub Techno el bombo suene aislado solo en los 2 primeros compases, y que después siga sonando junto al resto. En `src/tracks/dub-techno.js` la sección `Intro` baja de 8 a 2 compases y `Build` sube de 8 a 14, de modo que el total sigue en 120 compases (4:00). Así los 2 primeros compases son solo bombo (la capa `texture` sigue silenciada, D22) y a partir del compás 3 entran hats y acordes mientras el bombo continúa. No se tocaron los componentes, el strobe ni los otros temas. `pnpm lint` y la comprobación de formato pasan.
+
+- D48 — El usuario pidió eliminar Dub Techno Deep. Se borraron `src/tracks/dub-techno-deep.js`, `src/tracks/dub-techno-deep.track.js`, `src/varios/demo-dub-deep.html` y sus `Zone.Identifier`, se quitó su entrada de `catalog.json`, sus dos rutas del `PRECACHE` de `sw.js` (ahora 25) y se subió la caché a `v3` para descartar el catálogo antiguo cacheado (el `catalog.json` se sirve cache-first). El catálogo queda con cinco temas y el ciclo automático pasa a Dub → Dub 2 → Steel → Pulse → Detroit → Dub. No se tocaron los componentes ni los otros motores. `pnpm lint` y la comprobación de formato pasan.
+
+- D49 — El usuario pidió eliminar Dub Techno Pulse y Detroit Techno. Se borraron `src/tracks/dub-techno-pulse.js`, `src/tracks/dub-techno-pulse.track.js`, `src/tracks/detroit-techno.js`, `src/tracks/detroit-techno.track.js`, las demos `src/varios/demo-dub-pulse.html` y `src/varios/demo-detroit.html` con sus `Zone.Identifier`, se quitaron sus entradas de `catalog.json`, sus cuatro rutas del `PRECACHE` de `sw.js` (ahora 21) y se subió la caché a `v4` para descartar el catálogo antiguo cacheado. El catálogo queda con tres temas y el ciclo automático pasa a Dub → Dub 2 → Steel → Dub. No se tocaron los componentes ni los motores restantes. `pnpm lint` y la comprobación de formato pasan.
+
+- D50 — El usuario pidió dos temas nuevos al estilo de Dub Techno 2, distintos entre sí. Se crearon `src/tracks/dub-techno-3.js` y `src/tracks/dub-techno-4.js` partiendo del motor atmosférico de Dub Techno 2. Dub 3 (116 BPM, La menor, 116 compases = 4:00) añade campanas lejanas, bajo rodante y delay de 3/16 · 5/16 · 9/16, con secciones Intro · Rising · Bell · Flow · Suspended · Return · Horizon · Fade. Dub 4 (112 BPM, Sol menor, 112 compases = 4:00) es más oscuro y lento, con pads de mayor detune, hats abiertos, reverb más larga, delay de 1/8 · 3/16 · 3/8 y secciones Intro · Night · Pulse · Deep · Drift · Return · Peak · Fade. Se añadieron `dub-techno-3.track.js` y `dub-techno-4.track.js`, sus entradas en `catalog.json` detrás de Dub Techno 2, sus cuatro rutas al `PRECACHE` de `sw.js` (ahora 25) y se subió la caché a `v5`. El ciclo automático pasa a Dub → Dub 2 → Dub 3 → Dub 4 → Steel → Dub. Ambos motores conservan la API común, `bpm`, `hasKick`, `analyser` y `onEnded(completed)`; `pnpm lint`, la comprobación de formato y la carga de los cinco adapters pasan.
+
+- D51 — El usuario pidió que en Dub Techno Steel el bombo suene solo en los 2 primeros compases y que después entren los demás instrumentos junto a él. En `src/tracks/dub-techno-steel.js` la sección `Intro` baja de 8 a 2 compases y se deja solo con la capa `kick` (quitando `tick` y `texture`), mientras que `Pulse` sube de 8 a 14 compases para mantener los 126 compases (4:00). Así los 2 primeros compases son solo bombo y a partir del compás 3 entran tick, bajo y el resto de capas mientras el bombo continúa. Se subió la caché del service worker a `v6` para servir el motor actualizado. No se tocaron los componentes, el strobe ni los otros temas. `pnpm lint` y la comprobación de formato pasan.
 
 ## 11. Instrucciones para futuros agentes
 
