@@ -273,6 +273,8 @@ No hay `typecheck` porque el proyecto es JavaScript puro.
 
 - D46 — El usuario quiso compartir la web desde un móvil con una Smart TV con Chromecast, en pantalla completa. Se añadió un botón TV en `.transport` (`player-controls.js`) que abre una ayuda con los pasos de duplicación y un botón “PANTALLA COMPLETA”; `DiscoApp` gestiona `requestFullscreen()`/`exitFullscreen()` (con prefijo webkit), `fullscreenchange` y `fullscreenerror`, y el botón pasa a SALIR cuando ya está en fullscreen. La ayuda suspende el dim de 10 s mientras está abierta. `global.css`, `disco-app.css.js` y `strobe-stage.css.js` pasan a `height`/`100dvh` con `overflow: hidden` para que no haya barras al duplicar. `manifest.webmanifest` añade `display_override: ["fullscreen", "standalone"]` y `sw.js` sube la caché a `v2` para refrescar los assets. La duplicación en sí sigue iniciándose desde Android/Chrome, no desde JS. `pnpm format` y `pnpm lint` pasan; queda pendiente la prueba real en móvil + Chromecast.
 
+- D47 — El usuario pidió que en el primer tema Dub Techno el bombo suene aislado solo en los 2 primeros compases, y que después siga sonando junto al resto. En `src/tracks/dub-techno.js` la sección `Intro` baja de 8 a 2 compases y `Build` sube de 8 a 14, de modo que el total sigue en 120 compases (4:00). Así los 2 primeros compases son solo bombo (la capa `texture` sigue silenciada, D22) y a partir del compás 3 entran hats y acordes mientras el bombo continúa. No se tocaron los componentes, el strobe ni los otros temas. `pnpm lint` y la comprobación de formato pasan.
+
 ## 11. Instrucciones para futuros agentes
 
 - Leer primero este archivo, `src/tracks/catalog.json`, `src/components/disco-app.js` y `src/components/strobe-stage.js`.

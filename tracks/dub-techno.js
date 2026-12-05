@@ -64,7 +64,7 @@ const PROGRESSION = [
 const SECTIONS = [
   {
     name: "Intro",
-    bars: 8,
+    bars: 2,
     layers: ["kick", "texture"],
     cutoff: [500, 700],
     delay: 0.3,
@@ -73,7 +73,7 @@ const SECTIONS = [
   },
   {
     name: "Build",
-    bars: 8,
+    bars: 14,
     layers: ["kick", "hat", "chord", "texture"],
     cutoff: [600, 1000],
     delay: 0.4,
