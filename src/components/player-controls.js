@@ -8,7 +8,9 @@ export class PlayerControls extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this.status = "idle";
     this.dimTimer = 0;
+    this.fullscreen = false;
     this.bound = false;
+    this.onWake = () => this.wake();
   }
 
   connectedCallback() {
@@ -22,7 +24,12 @@ export class PlayerControls extends HTMLElement {
           <span id="now">—</span>
         </div>
         <div class="controls">
-          <button id="toggle" type="button" aria-label="Reproducir tema">PLAY</button>
+          <div class="transport">
+            <button id="prev" type="button" aria-label="Tema anterior">PREV</button>
+            <button id="toggle" type="button" aria-label="Reproducir tema">PLAY</button>
+            <button id="next" type="button" aria-label="Tema siguiente">NEXT</button>
+            <button id="fullscreen" type="button" aria-label="Pantalla completa" aria-pressed="false">FULL</button>
+          </div>
           <label for="track">Tema
             <select id="track"></select>
           </label>
@@ -42,6 +49,9 @@ export class PlayerControls extends HTMLElement {
 
     const root = this.shadowRoot;
     root.querySelector("#toggle").addEventListener("click", () => this.emit("play-toggle"));
+    root.querySelector("#prev").addEventListener("click", () => this.emit("track-prev"));
+    root.querySelector("#next").addEventListener("click", () => this.emit("track-next"));
+    root.querySelector("#fullscreen").addEventListener("click", () => this.emit("fullscreen-toggle"));
     root
       .querySelector("#track")
       .addEventListener("change", (event) => this.emit("track-select", event.target.value));
@@ -57,8 +67,14 @@ export class PlayerControls extends HTMLElement {
         this.emit("strobe-intensity", Number(event.target.value)),
       );
 
-    for (const type of ["pointerdown", "pointermove", "keydown", "focusin"]) {
-      this.addEventListener(type, () => this.wake());
+    for (const type of ["pointerdown", "pointermove", "keydown", "touchstart", "focusin"]) {
+      window.addEventListener(type, this.onWake);
+    }
+  }
+
+  disconnectedCallback() {
+    for (const type of ["pointerdown", "pointermove", "keydown", "touchstart", "focusin"]) {
+      window.removeEventListener(type, this.onWake);
     }
   }
 
@@ -77,6 +93,8 @@ export class PlayerControls extends HTMLElement {
 
   setTrackInfo(track) {
     this.shadowRoot.querySelector("#now").textContent = track?.subtitle ?? "";
+    const select = this.shadowRoot.querySelector("#track");
+    if (track?.id) select.value = track.id;
   }
 
   setStatus(status) {
@@ -85,11 +103,13 @@ export class PlayerControls extends HTMLElement {
     const playing = status === "playing";
     toggle.textContent = playing ? "PAUSE" : "PLAY";
     toggle.setAttribute("aria-label", playing ? "Pausar tema" : "Reproducir tema");
-    toggle.disabled = status === "loading";
+    for (const button of this.shadowRoot.querySelectorAll(".transport button")) {
+      button.disabled = status === "loading";
+    }
     this.setAttribute("aria-busy", status === "loading" ? "true" : "false");
 
     clearTimeout(this.dimTimer);
-    this.shadowRoot.querySelector(".controls").classList.remove("dimmed");
+    this.shadowRoot.querySelector(".panel").classList.remove("dimmed");
     if (playing) this.armDim();
   }
 
@@ -99,6 +119,17 @@ export class PlayerControls extends HTMLElement {
     error.hidden = !message;
   }
 
+  setFullscreen(active) {
+    this.fullscreen = Boolean(active);
+    const button = this.shadowRoot.querySelector("#fullscreen");
+    button.textContent = this.fullscreen ? "SALIR" : "FULL";
+    button.setAttribute(
+      "aria-label",
+      this.fullscreen ? "Salir de pantalla completa" : "Pantalla completa",
+    );
+    button.setAttribute("aria-pressed", String(this.fullscreen));
+  }
+
   emit(name, detail) {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
   }
@@ -106,12 +137,12 @@ export class PlayerControls extends HTMLElement {
   armDim() {
     clearTimeout(this.dimTimer);
     this.dimTimer = setTimeout(() => {
-      this.shadowRoot.querySelector(".controls")?.classList.add("dimmed");
+      this.shadowRoot.querySelector(".panel")?.classList.add("dimmed");
     }, DIM_DELAY);
   }
 
   wake() {
-    this.shadowRoot.querySelector(".controls")?.classList.remove("dimmed");
+    this.shadowRoot.querySelector(".panel")?.classList.remove("dimmed");
     if (this.status === "playing") this.armDim();
   }
 }

@@ -5,8 +5,11 @@ export const strobeStageStyles = createSheet(`
     display: block;
     position: fixed;
     inset: 0;
+    width: 100%;
+    height: 100%;
     overflow: hidden;
     --flash: 0;
+    --kick: 0;
     --energy: 0;
     --high: 0;
     --accent: 0;
@@ -16,6 +19,13 @@ export const strobeStageStyles = createSheet(`
     --mirror-scale: 0.92;
     --core-scale: 0.55;
     --kaleido-opacity: 0.34;
+    --kaleido-hue-a: 188;
+    --kaleido-hue-b: 320;
+    --kaleido-hue-c: 266;
+    --kaleido-sat: 70%;
+    --kaleido-light: 58%;
+    --tunnel-hue-a: var(--kaleido-hue-a);
+    --tunnel-hue-b: var(--kaleido-hue-b);
     --ring-scale: 0.86;
     --ring-opacity: 0;
     --grid-size: 48px;
@@ -126,7 +136,7 @@ export const strobeStageStyles = createSheet(`
     );
     background-blend-mode: screen;
     mix-blend-mode: screen;
-    opacity: var(--flash);
+    opacity: var(--kick);
   }
 
   .kaleido {
@@ -147,16 +157,16 @@ export const strobeStageStyles = createSheet(`
     background:
       repeating-conic-gradient(
         from 0deg at 50% 50%,
-        rgba(0, 209, 255, 0.36) 0deg 4deg,
+        hsl(var(--tunnel-hue-a) var(--kaleido-sat) 58% / 0.36) 0deg 4deg,
         transparent 4deg 9deg,
-        rgba(255, 112, 205, 0.32) 9deg 13deg,
+        hsl(var(--tunnel-hue-b) var(--kaleido-sat) var(--kaleido-light) / 0.32) 9deg 13deg,
         transparent 13deg 18deg
       ),
       repeating-radial-gradient(
         circle at 50% 50%,
-        rgba(214, 239, 255, 0.52) 0 1%,
+        hsl(var(--kaleido-hue-c) 38% 86% / 0.52) 0 1%,
         transparent 1% 4%,
-        rgba(154, 120, 255, 0.42) 4% 5%,
+        hsl(var(--tunnel-hue-a) var(--kaleido-sat) 52% / 0.42) 4% 5%,
         transparent 5% 9%
       );
     mask-image: radial-gradient(circle at 50% 50%, transparent 0 3%, #000 10%, #000 46%, transparent 72%);
@@ -168,6 +178,8 @@ export const strobeStageStyles = createSheet(`
   }
 
   .tunnel-b {
+    --tunnel-hue-a: var(--kaleido-hue-b);
+    --tunnel-hue-b: var(--kaleido-hue-a);
     transform: translate(-50%, -50%) scaleX(-1) rotate(var(--mirror-twist)) scale(var(--mirror-scale));
     opacity: 0.72;
   }
@@ -181,16 +193,16 @@ export const strobeStageStyles = createSheet(`
     border-radius: 50%;
     background: radial-gradient(
       circle,
-      rgba(255, 255, 255, 0.98) 0%,
-      rgba(166, 126, 255, 0.82) 28%,
-      rgba(66, 36, 145, 0.32) 52%,
+      hsl(var(--kaleido-hue-c) 40% 96% / 0.98) 0%,
+      hsl(var(--kaleido-hue-a) var(--kaleido-sat) 68% / 0.82) 28%,
+      hsl(var(--kaleido-hue-c) 70% 34% / 0.32) 52%,
       transparent 72%
     );
     box-shadow:
-      0 0 90px rgba(166, 126, 255, 0.75),
-      inset 0 0 30px rgba(255, 255, 255, 0.4);
+      0 0 90px hsl(var(--kaleido-hue-a) var(--kaleido-sat) 64% / 0.75),
+      inset 0 0 30px hsl(var(--kaleido-hue-c) 40% 96% / 0.4);
     transform: translate(-50%, -50%) scale(var(--core-scale));
-    opacity: calc(0.2 + var(--accent) * 0.8);
+    opacity: calc(0.2 + var(--kick) * 0.8);
   }
 
   .ring {
@@ -210,5 +222,15 @@ export const strobeStageStyles = createSheet(`
     inset: 0;
     background: linear-gradient(to bottom, rgba(4, 5, 10, 0.12), transparent 24%, rgba(4, 5, 10, 0.52));
     box-shadow: inset 0 0 16vmax 5vmax rgba(0, 0, 0, 0.66);
+  }
+
+  .fx {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    opacity: calc(0.35 + var(--energy) * 0.35 + var(--accent) * 0.2);
   }
 `);

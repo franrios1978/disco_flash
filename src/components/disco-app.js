@@ -19,6 +19,10 @@ export class DiscoApp extends HTMLElement {
     this.currentId = null;
     this.switching = false;
     this.ready = false;
+    this.modules = new Map();
+    this.onFullscreenChange = () => this.syncFullscreen();
+    this.onFullscreenError = () =>
+      this.controls?.setError("No se pudo activar la pantalla completa");
   }
 
   connectedCallback() {
@@ -48,18 +52,26 @@ export class DiscoApp extends HTMLElement {
     this.controls.setTrackInfo(first);
     this.setStatus("idle");
     this.bindEvents();
+    document.addEventListener("fullscreenchange", this.onFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", this.onFullscreenChange);
+    document.addEventListener("fullscreenerror", this.onFullscreenError);
+    this.syncFullscreen();
 
+    for (const entry of DiscoApp.catalog) this.loadModule(entry).catch(() => {});
     if (!first) this.controls.setError("No hay temas disponibles");
   }
 
   bindEvents() {
     this.controls.addEventListener("play-toggle", () => this.togglePlayback());
+    this.controls.addEventListener("track-prev", () => this.stepTrack(-1));
+    this.controls.addEventListener("track-next", () => this.stepTrack(1));
     this.controls.addEventListener("track-select", (event) => this.selectTrack(event.detail));
     this.controls.addEventListener("volume", (event) => this.setVolume(event.detail));
     this.controls.addEventListener("strobe-toggle", (event) => this.setStrobeEnabled(event.detail));
     this.controls.addEventListener("strobe-intensity", (event) =>
       this.setStrobeIntensity(event.detail),
     );
+    this.controls.addEventListener("fullscreen-toggle", () => this.toggleFullscreen());
   }
 
   async togglePlayback() {
@@ -142,13 +154,20 @@ export class DiscoApp extends HTMLElement {
     return this.context;
   }
 
+  loadModule(entry) {
+    if (!this.modules.has(entry.id)) {
+      const moduleUrl = new URL(entry.module, new URL("../", import.meta.url));
+      this.modules.set(entry.id, import(moduleUrl.href));
+    }
+    return this.modules.get(entry.id);
+  }
+
   async loadCurrentTrack() {
     const entry = DiscoApp.catalog.find((track) => track.id === this.currentId);
     if (!entry) throw new Error("Tema no encontrado");
     if (!entry.module) throw new Error("El tema no define un módulo");
 
-    const moduleUrl = new URL(entry.module, new URL("../", import.meta.url));
-    const module = await import(moduleUrl.href);
+    const module = await this.loadModule(entry);
     if (typeof module.createTrack !== "function")
       throw new Error("El tema no expone createTrack()");
 
@@ -159,6 +178,7 @@ export class DiscoApp extends HTMLElement {
       volume: this.volume,
       onEnded: (completed) => this.handleEnded(completed),
     });
+    Object.assign(this.track, { hues: this.metadata.hues, kickGate: this.metadata.kickGate });
     this.stage.setTrack(this.track);
     this.controls.setTrackInfo(this.metadata);
   }
@@ -181,12 +201,24 @@ export class DiscoApp extends HTMLElement {
     else this.selectTrack(nextId);
   }
 
-  nextTrackId() {
+  adjacentTrackId(offset) {
     const catalog = DiscoApp.catalog;
     if (!catalog.length) return null;
     const index = catalog.findIndex((track) => track.id === this.currentId);
     if (index < 0) return catalog[0].id;
-    return catalog[(index + 1) % catalog.length].id;
+    return catalog[(index + offset + catalog.length) % catalog.length].id;
+  }
+
+  nextTrackId() {
+    return this.adjacentTrackId(1);
+  }
+
+  async stepTrack(offset) {
+    if (this.switching || this.status === "loading") return;
+    const id = this.adjacentTrackId(offset);
+    if (!id) return;
+    if (id === this.currentId) await this.restartCurrent();
+    else await this.selectTrack(id);
   }
 
   async restartCurrent() {
@@ -214,6 +246,33 @@ export class DiscoApp extends HTMLElement {
     this.status = status;
     this.controls?.setStatus(status);
     if (status !== "playing") this.stage?.setActive(false);
+  }
+
+  async toggleFullscreen() {
+    const root = document.documentElement;
+    const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    try {
+      if (active) {
+        if (!exit) throw new Error("Sin soporte");
+        await exit.call(document);
+      } else {
+        if (!request) {
+          this.controls.setError("Este navegador no permite pantalla completa");
+          return;
+        }
+        await request.call(root, { navigationUI: "hide" });
+      }
+      this.controls.setError("");
+    } catch {
+      this.controls.setError("No se pudo cambiar la pantalla completa");
+    }
+  }
+
+  syncFullscreen() {
+    const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    this.controls?.setFullscreen(active);
   }
 
   errorMessage(error) {

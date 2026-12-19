@@ -21,6 +21,11 @@ export const playerControlsStyles = createSheet(`
     background: linear-gradient(130deg, rgba(17, 18, 38, 0.82), rgba(8, 9, 20, 0.72));
     box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5), inset 0 1px rgba(255, 255, 255, 0.06);
     backdrop-filter: blur(18px);
+    transition:
+      background 0.45s ease,
+      border-color 0.45s ease,
+      box-shadow 0.45s ease,
+      backdrop-filter 0.45s ease;
   }
 
   .brand {
@@ -46,11 +51,43 @@ export const playerControlsStyles = createSheet(`
     justify-content: flex-end;
     gap: 10px;
     flex-wrap: wrap;
+  }
+
+  .brand,
+  .controls > label,
+  .error {
     transition: opacity 0.45s ease;
   }
 
-  .controls.dimmed {
-    opacity: 0.25;
+  .transport {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: opacity 0.45s ease;
+  }
+
+  .panel.dimmed {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .panel.dimmed .brand,
+  .panel.dimmed .controls > label,
+  .panel.dimmed .error {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .panel.dimmed .transport {
+    opacity: 0.3;
+  }
+
+  .transport button {
+    min-width: 64px;
+    padding: 0 10px;
   }
 
   button {
@@ -120,6 +157,47 @@ export const playerControlsStyles = createSheet(`
     font-size: 0.74rem;
   }
 
+  .cast-hint {
+    flex-basis: 100%;
+    display: grid;
+    gap: 6px;
+    padding: 10px 12px;
+    border: 1px solid rgba(145, 132, 255, 0.3);
+    border-radius: 12px;
+    background: rgba(6, 8, 18, 0.88);
+    color: rgba(220, 226, 245, 0.86);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .cast-hint[hidden] {
+    display: none;
+  }
+
+  .cast-hint strong {
+    font-size: 0.74rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .cast-hint ol {
+    margin: 0;
+    padding-left: 1.2em;
+  }
+
+  .cast-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .cast-hint button {
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 12px;
+  }
+
   @media (max-width: 880px) {
     .panel {
       align-items: flex-start;
@@ -152,7 +230,11 @@ export const playerControlsStyles = createSheet(`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .controls {
+    .panel,
+    .brand,
+    .controls > label,
+    .transport,
+    .error {
       transition: none;
     }
   }
