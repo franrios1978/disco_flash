@@ -71,7 +71,6 @@ export class DiscoApp extends HTMLElement {
     this.controls.addEventListener("strobe-intensity", (event) =>
       this.setStrobeIntensity(event.detail),
     );
-    this.controls.addEventListener("cast-help", () => this.controls.openCastHint());
     this.controls.addEventListener("fullscreen-toggle", () => this.toggleFullscreen());
   }
 
@@ -179,6 +178,7 @@ export class DiscoApp extends HTMLElement {
       volume: this.volume,
       onEnded: (completed) => this.handleEnded(completed),
     });
+    Object.assign(this.track, { hues: this.metadata.hues });
     this.stage.setTrack(this.track);
     this.controls.setTrackInfo(this.metadata);
   }

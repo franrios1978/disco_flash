@@ -12,8 +12,20 @@ const KICK_REFRACTORY_BEATS = 0.8;
 const KICK_TIMEOUT_BARS = 0.45;
 const KICK_LOW_MIN = 0.28;
 const KICK_BEAT_WINDOW = 0.08;
+const MAX_FLASH_HZ = 10;
 
 const level = (value) => Math.max(0, Math.min(1, Number(value) || 0)).toFixed(3);
+const SECTION_GAIN = {
+  Intro: 0.55,
+  Build: 0.75,
+  Groove: 0.9,
+  Deep: 0.85,
+  Breakdown: 0.45,
+  Main: 1,
+  Peak: 1,
+  "Outro 1": 0.65,
+  "Outro 2": 0.45,
+};
 
 export class StrobeStage extends HTMLElement {
   constructor() {
@@ -28,6 +40,7 @@ export class StrobeStage extends HTMLElement {
     this.frequencyData = null;
     this.lowSpectrum = null;
     this.low = 0;
+    this.mid = 0;
     this.high = 0;
     this.rawLow = 0;
     this.groove = 0;
@@ -38,6 +51,10 @@ export class StrobeStage extends HTMLElement {
     this.kickStarted = false;
     this.lastKick = -Infinity;
     this.lastTime = 0;
+    this.hues = [188, 320, 266];
+    this.section = "";
+    this.sectionGain = 1;
+    this.smoothedSection = 1;
     this.reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.onVisibility = () => this.handleVisibility();
     this.onReducedChange = () => this.render();
@@ -65,8 +82,11 @@ export class StrobeStage extends HTMLElement {
           <div class="ring"></div>
           <div class="burst"></div>
           <div class="flash"></div>
+          <canvas class="fx" aria-hidden="true"></canvas>
         </div>
       `);
+      this.canvas = this.shadowRoot.querySelector(".fx");
+      this.ctx2d = this.canvas?.getContext("2d") ?? null;
     }
     document.addEventListener("visibilitychange", this.onVisibility);
     this.reduced.addEventListener?.("change", this.onReducedChange);
@@ -83,6 +103,7 @@ export class StrobeStage extends HTMLElement {
     this.frequencyData = null;
     this.lowSpectrum = null;
     this.low = 0;
+    this.mid = 0;
     this.high = 0;
     this.rawLow = 0;
     this.groove = 0;
@@ -93,6 +114,12 @@ export class StrobeStage extends HTMLElement {
     this.kickStarted = false;
     this.lastKick = -Infinity;
     this.lastTime = 0;
+    this.section = "";
+    this.sectionGain = 1;
+    this.smoothedSection = 1;
+    const hues = track?.hues;
+    this.hues = Array.isArray(hues) && hues.length >= 3 ? hues.slice(0, 3) : [188, 320, 266];
+    this.clearFx();
     if (!track) this.resetVisuals();
   }
 
@@ -146,7 +173,12 @@ export class StrobeStage extends HTMLElement {
     const decay = Math.exp(-sinceBeat / FLASH_DECAY) ** 0.65;
     const sinceBar = (beat % BEATS_PER_BAR) * beatDuration;
     const accent = Math.exp(-sinceBar / BAR_DECAY) ** 1.35;
-    const motion = this.reduced.matches ? 0.75 : 1;
+    const motion = this.reduced.matches ? 0.55 : 1;
+    const section = this.track.currentSection || "";
+    this.section = section;
+    this.sectionGain = SECTION_GAIN[section] ?? 0.85;
+    this.smoothedSection += (this.sectionGain - this.smoothedSection) * 0.04;
+    const sectionGain = this.smoothedSection;
 
     this.updateEnergy();
     this.updateKick(
@@ -156,17 +188,26 @@ export class StrobeStage extends HTMLElement {
       Math.min(sinceBeat, beatDuration - sinceBeat) <= KICK_BEAT_WINDOW,
     );
 
-    const beatFlash = Math.min(1, decay * (0.48 + accent * 0.52) * this.intensity * motion);
+    const flashRate = bpm / 60;
+    const flashSafe = this.reduced.matches || flashRate > MAX_FLASH_HZ ? 0.45 : 1;
+    const beatFlash = Math.min(
+      1,
+      decay * (0.42 + accent * 0.5) * this.intensity * motion * sectionGain * flashSafe,
+    );
     const flash = this.kickStarted ? beatFlash : 0;
-    const kick = this.kickPulse * this.intensity * motion;
-    const waves = DUB_DELAYS.map((delay) => this.waveAt(beat, delay, beatDuration) * motion);
-    this.setVisuals(flash, waves, accent, beat, motion, kick);
+    const kick = Math.min(0.8, this.kickPulse * this.intensity * motion * (0.65 + sectionGain * 0.35));
+    const waves = DUB_DELAYS.map(
+      (delay) => this.waveAt(beat, delay, beatDuration) * motion * (0.55 + sectionGain * 0.45),
+    );
+    this.setVisuals(flash, waves, accent, beat, motion, kick, sectionGain);
+    this.drawFx(beat, accent, motion, kick, sectionGain);
   }
 
   updateEnergy() {
     const analyser = this.track?.analyser;
     if (!analyser) {
       this.low *= 0.9;
+      this.mid *= 0.9;
       this.high *= 0.9;
       this.rawLow = 0;
       this.groove *= 0.9;
@@ -197,12 +238,14 @@ export class StrobeStage extends HTMLElement {
     this.kickFlux = flux / ((lowEnd - 1) * 255);
 
     const lowTarget = Math.min(1, this.bandEnergy(1, lowEnd) * 2.6);
+    const midTarget = Math.min(1, this.bandEnergy(lowEnd, Math.floor(bins * 0.22)) * 2.4);
     this.rawLow = lowTarget;
     const highTarget = Math.min(
       1,
       this.bandEnergy(Math.floor(bins * 0.38), Math.floor(bins * 0.82)) * 3.4,
     );
     this.low += (lowTarget - this.low) * 0.18;
+    this.mid += (midTarget - this.mid) * 0.16;
     this.high += (highTarget - this.high) * 0.18;
     this.groove += (Math.min(1, highTarget * 1.15) - this.groove) * 0.1;
   }
@@ -254,18 +297,25 @@ export class StrobeStage extends HTMLElement {
     return Math.exp(-(phase * beatDuration) / WAVE_DECAY);
   }
 
-  setVisuals(flash, waves, accent = 0, beat = 0, motion = 1, kick = 0) {
+  setVisuals(flash, waves, accent = 0, beat = 0, motion = 1, kick = 0, sectionGain = 1) {
     const style = this.style;
-    const spin = (beat * 6 + accent * 16) * motion;
-    const breathe = (this.low * 0.45 + this.groove * 0.55) * motion;
-    const tunnelScale = 0.84 + accent * 0.24 * motion + breathe * 0.16;
-    const coreScale = 0.5 + accent * 1.15 * motion + kick * 0.2 + breathe * 0.26;
+    const live = this.kickStarted;
+    const pulse = live ? accent : 0;
+    const energy = live ? this.low : 0;
+    const groove = live ? this.groove : 0;
+    const high = live ? this.high : 0;
+    const mid = live ? this.mid : 0;
+    const spinBase = beat * (4 + sectionGain * 5) * motion;
+    const spin = spinBase + pulse * 18 * motion;
+    const breathe = (energy * 0.45 + mid * 0.2 + groove * 0.5) * motion * sectionGain;
+    const tunnelScale = 0.82 + pulse * 0.26 * motion + breathe * 0.18;
+    const coreScale = 0.48 + pulse * 1.1 * motion + kick * 0.18 + breathe * 0.28;
 
     style.setProperty("--flash", level(flash));
     style.setProperty("--kick", level(kick));
-    style.setProperty("--energy", level(this.low));
-    style.setProperty("--high", level(this.high));
-    style.setProperty("--accent", level(accent));
+    style.setProperty("--energy", level(energy));
+    style.setProperty("--high", level(high));
+    style.setProperty("--accent", level(pulse));
     style.setProperty("--twist", `${spin.toFixed(2)}deg`);
     style.setProperty("--mirror-twist", `${(-spin * 0.72).toFixed(2)}deg`);
     style.setProperty("--tunnel-scale", tunnelScale.toFixed(3));
@@ -273,38 +323,96 @@ export class StrobeStage extends HTMLElement {
     style.setProperty("--core-scale", coreScale.toFixed(3));
     style.setProperty(
       "--kaleido-opacity",
-      level((0.3 + accent * 0.45 + this.high * 0.12 + breathe * 0.22) * motion),
+      level((0.22 + pulse * 0.38 + high * 0.14 + breathe * 0.28) * motion * sectionGain),
     );
-    const hue =
-      188 + (this.low * 58 + this.groove * 18 + accent * 26 + Math.sin(beat * 0.08) * 22) * motion;
-    const saturation = 70 + this.high * 26 * motion;
-    const lightness = 58 + accent * 18 * motion;
-    style.setProperty("--kaleido-hue-a", hue.toFixed(1));
-    style.setProperty("--kaleido-hue-b", ((hue + 132) % 360).toFixed(1));
-    style.setProperty("--kaleido-hue-c", ((hue + 78) % 360).toFixed(1));
+    const [hA, hB, hC] = this.hues;
+    const drift = (energy * 28 + mid * 18 + pulse * 24 + Math.sin(beat * 0.08) * 18) * motion;
+    const saturation = 62 + high * 28 * motion + sectionGain * 8;
+    const lightness = 52 + pulse * 16 * motion + sectionGain * 6;
+    style.setProperty("--kaleido-hue-a", ((hA + drift) % 360).toFixed(1));
+    style.setProperty("--kaleido-hue-b", ((hB + drift * 0.6 + 120) % 360).toFixed(1));
+    style.setProperty("--kaleido-hue-c", ((hC + drift * 0.3 + 60) % 360).toFixed(1));
     style.setProperty("--kaleido-sat", `${saturation.toFixed(1)}%`);
     style.setProperty("--kaleido-light", `${lightness.toFixed(1)}%`);
-    style.setProperty("--ring-scale", (0.84 + flash * 0.16 + accent * 0.34 * motion).toFixed(3));
-    style.setProperty("--ring-opacity", level((flash * 0.42 + accent * 0.75) * motion));
-    style.setProperty("--grid-size", `${(48 + this.low * 14 + breathe * 8).toFixed(1)}px`);
-    style.setProperty("--tilt", `${(62 - this.low * 8 - breathe * 4).toFixed(1)}deg`);
+    style.setProperty("--ring-scale", (0.84 + flash * 0.14 + pulse * 0.34 * motion).toFixed(3));
+    style.setProperty("--ring-opacity", level((flash * 0.3 + pulse * 0.72) * motion * sectionGain));
+    style.setProperty("--grid-size", `${(46 + energy * 16 + breathe * 10).toFixed(1)}px`);
+    style.setProperty("--tilt", `${(63 - energy * 9 - breathe * 5).toFixed(1)}deg`);
 
     for (const [index, wave] of waves.entries()) {
       const suffix = ["a", "b", "c"][index];
-      style.setProperty(`--wave-scale-${suffix}`, (0.5 + wave * 6.5).toFixed(2));
-      style.setProperty(`--wave-opacity-${suffix}`, level(wave * 0.68 + breathe * 0.14));
+      const value = live ? wave : 0;
+      style.setProperty(`--wave-scale-${suffix}`, (0.5 + value * 6.2).toFixed(2));
+      style.setProperty(`--wave-opacity-${suffix}`, level((value * 0.62 + breathe * 0.12) * sectionGain));
     }
+  }
+
+  drawFx(beat, accent, motion, kick, sectionGain) {
+    const ctx = this.ctx2d;
+    const canvas = this.canvas;
+    if (!ctx || !canvas) return;
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const w = Math.floor(canvas.clientWidth * dpr);
+    const h = Math.floor(canvas.clientHeight * dpr);
+    if (!w || !h) return;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = `rgba(4, 5, 10, ${0.16 + (1 - sectionGain) * 0.08})`;
+    ctx.fillRect(0, 0, w, h);
+    if (!this.kickStarted) return;
+    ctx.globalCompositeOperation = "lighter";
+
+    const cx = w * 0.5;
+    const cy = h * 0.46;
+    const base = Math.min(w, h) * (0.08 + accent * 0.05 + this.mid * 0.06);
+    const rays = this.reduced.matches ? 10 : 18;
+    const hue = (this.hues[0] + beat * 10) % 360;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((beat * 0.12 * motion * Math.PI) / 2);
+    for (let i = 0; i < rays; i += 1) {
+      const a = (i / rays) * Math.PI * 2;
+      const len = base * (1.4 + this.high * 2.2 + kick * 0.6);
+      const x = Math.cos(a) * base * 0.6;
+      const y = Math.sin(a) * base * 0.6;
+      ctx.strokeStyle = `hsla(${(hue + i * 7) % 360} 85% 68% / ${0.03 + accent * 0.08 + this.high * 0.05})`;
+      ctx.lineWidth = 1 + this.high * 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(Math.cos(a) * (base * 0.6 + len), Math.sin(a) * (base * 0.6 + len));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = `hsla(${this.hues[1]} 80% 70% / ${0.04 + kick * 0.12})`;
+    ctx.lineWidth = 1.5 + kick * 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, base * (1.1 + kick * 0.9), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  clearFx() {
+    const ctx = this.ctx2d;
+    const canvas = this.canvas;
+    if (!ctx || !canvas) return;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
   }
 
   resetVisuals() {
     this.low = 0;
+    this.mid = 0;
     this.high = 0;
     this.rawLow = 0;
     this.groove = 0;
     this.kickPulse = 0;
     this.kickActive = false;
     this.lastTime = Math.max(0, this.track?.position ?? 0);
-    this.setVisuals(0, [0, 0, 0]);
+    this.clearFx();
+    this.setVisuals(0, [0, 0, 0], 0, 0, 1, 0, this.smoothedSection || 1);
   }
 
   handleVisibility() {

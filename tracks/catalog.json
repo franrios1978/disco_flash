@@ -4,6 +4,7 @@
     "title": "Dub Techno",
     "subtitle": "120 BPM · Re menor · 4:00",
     "bpm": 120,
+    "hues": [188, 320, 266],
     "module": "./tracks/dub-techno.track.js"
   },
   {
@@ -11,6 +12,7 @@
     "title": "Dub Techno 2",
     "subtitle": "118 BPM · Do menor · 4:00",
     "bpm": 118,
+    "hues": [210, 160, 30],
     "module": "./tracks/dub-techno-2.track.js"
   },
   {
@@ -18,6 +20,7 @@
     "title": "Dub Techno 3",
     "subtitle": "116 BPM · La menor · 4:00",
     "bpm": 116,
+    "hues": [140, 190, 40],
     "module": "./tracks/dub-techno-3.track.js"
   },
   {
@@ -25,6 +28,7 @@
     "title": "Dub Techno 4",
     "subtitle": "112 BPM · Sol menor · 4:00",
     "bpm": 112,
+    "hues": [24, 330, 280],
     "module": "./tracks/dub-techno-4.track.js"
   }
 ]

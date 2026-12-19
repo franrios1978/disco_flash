@@ -223,4 +223,14 @@ export const strobeStageStyles = createSheet(`
     background: linear-gradient(to bottom, rgba(4, 5, 10, 0.12), transparent 24%, rgba(4, 5, 10, 0.52));
     box-shadow: inset 0 0 16vmax 5vmax rgba(0, 0, 0, 0.66);
   }
+
+  .fx {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    opacity: calc(0.35 + var(--energy) * 0.35 + var(--accent) * 0.2);
+  }
 `);
