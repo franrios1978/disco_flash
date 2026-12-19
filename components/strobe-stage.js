@@ -194,8 +194,7 @@ export class StrobeStage extends HTMLElement {
     const sectionGain = this.smoothedSection;
 
     this.updateEnergy();
-    this.fuseProgress =
-      this.firstKickAt > 0 ? Math.max(0, Math.min(1, now / this.firstKickAt)) : 1;
+    this.fuseProgress = this.firstKickAt > 0 ? Math.max(0, Math.min(1, now / this.firstKickAt)) : 1;
     if (!this.kickStarted && this.firstKickAt > 0 && now >= this.firstKickAt - 0.02) {
       this.kickStarted = true;
       this.kickPulse = Math.max(this.kickPulse, 0.85);
@@ -214,7 +213,10 @@ export class StrobeStage extends HTMLElement {
       decay * (0.42 + accent * 0.5) * this.intensity * motion * sectionGain * flashSafe,
     );
     const flash = this.kickStarted ? beatFlash : 0;
-    const kick = Math.min(0.8, this.kickPulse * this.intensity * motion * (0.65 + sectionGain * 0.35));
+    const kick = Math.min(
+      0.8,
+      this.kickPulse * this.intensity * motion * (0.65 + sectionGain * 0.35),
+    );
     const waves = DUB_DELAYS.map(
       (delay) => this.waveAt(beat, delay, beatDuration) * motion * (0.55 + sectionGain * 0.45),
     );
@@ -347,9 +349,14 @@ export class StrobeStage extends HTMLElement {
     const [hA, hB, hC] = this.hues;
     const fuse = this.fuseProgress;
     const preDrift = live ? 0 : fuse * 32;
-    const drift = (energy * 28 + mid * 18 + pulse * 24 + Math.sin(beat * 0.08) * 18) * motion + preDrift;
-    const saturation = (live ? 62 + high * 28 * motion + sectionGain * 8 : 24 + fuse * 26).toFixed(1);
-    const lightness = (live ? 52 + pulse * 16 * motion + sectionGain * 6 : 22 + fuse * 14).toFixed(1);
+    const drift =
+      (energy * 28 + mid * 18 + pulse * 24 + Math.sin(beat * 0.08) * 18) * motion + preDrift;
+    const saturation = (live ? 62 + high * 28 * motion + sectionGain * 8 : 24 + fuse * 26).toFixed(
+      1,
+    );
+    const lightness = (live ? 52 + pulse * 16 * motion + sectionGain * 6 : 22 + fuse * 14).toFixed(
+      1,
+    );
     style.setProperty("--kaleido-hue-a", ((hA + drift) % 360).toFixed(1));
     style.setProperty("--kaleido-hue-b", ((hB + drift * 0.6 + 120) % 360).toFixed(1));
     style.setProperty("--kaleido-hue-c", ((hC + drift * 0.3 + 60) % 360).toFixed(1));
@@ -368,7 +375,10 @@ export class StrobeStage extends HTMLElement {
       const suffix = ["a", "b", "c"][index];
       const value = live ? wave : 0;
       style.setProperty(`--wave-scale-${suffix}`, (0.5 + value * 6.2).toFixed(2));
-      style.setProperty(`--wave-opacity-${suffix}`, level((value * 0.62 + breathe * 0.12) * sectionGain));
+      style.setProperty(
+        `--wave-opacity-${suffix}`,
+        level((value * 0.62 + breathe * 0.12) * sectionGain),
+      );
     }
   }
 

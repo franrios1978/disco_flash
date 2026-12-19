@@ -2,7 +2,7 @@ import { DubTechno3 } from "./dub-techno-3.js";
 
 export const metadata = {
   id: "dub-techno-3",
-  title: "Dub Techno 3",
+  title: "Dub Techno",
   subtitle: "116 BPM · La menor · 4:00",
   bpm: 116,
 };

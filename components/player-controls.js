@@ -51,7 +51,9 @@ export class PlayerControls extends HTMLElement {
     root.querySelector("#toggle").addEventListener("click", () => this.emit("play-toggle"));
     root.querySelector("#prev").addEventListener("click", () => this.emit("track-prev"));
     root.querySelector("#next").addEventListener("click", () => this.emit("track-next"));
-    root.querySelector("#fullscreen").addEventListener("click", () => this.emit("fullscreen-toggle"));
+    root
+      .querySelector("#fullscreen")
+      .addEventListener("click", () => this.emit("fullscreen-toggle"));
     root
       .querySelector("#track")
       .addEventListener("change", (event) => this.emit("track-select", event.target.value));

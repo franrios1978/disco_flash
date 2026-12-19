@@ -1,12 +1,12 @@
 [
   {
-    "id": "dub-techno",
+    "id": "dub-techno-3",
     "title": "Dub Techno",
-    "subtitle": "120 BPM · Re menor · 4:00",
-    "bpm": 120,
-    "hues": [188, 320, 266],
-    "kickGate": { "low": 0.24, "flux": 0.012, "ratio": 1.9 },
-    "module": "./tracks/dub-techno.track.js"
+    "subtitle": "116 BPM · La menor · 4:00",
+    "bpm": 116,
+    "hues": [140, 190, 40],
+    "kickGate": { "low": 0.2, "flux": 0.01, "ratio": 1.7 },
+    "module": "./tracks/dub-techno-3.track.js"
   },
   {
     "id": "dub-techno-2",
@@ -18,13 +18,13 @@
     "module": "./tracks/dub-techno-2.track.js"
   },
   {
-    "id": "dub-techno-3",
+    "id": "dub-techno",
     "title": "Dub Techno 3",
-    "subtitle": "116 BPM · La menor · 4:00",
-    "bpm": 116,
-    "hues": [140, 190, 40],
-    "kickGate": { "low": 0.2, "flux": 0.01, "ratio": 1.7 },
-    "module": "./tracks/dub-techno-3.track.js"
+    "subtitle": "120 BPM · Re menor · 4:00",
+    "bpm": 120,
+    "hues": [188, 320, 266],
+    "kickGate": { "low": 0.24, "flux": 0.012, "ratio": 1.9 },
+    "module": "./tracks/dub-techno.track.js"
   },
   {
     "id": "dub-techno-4",
