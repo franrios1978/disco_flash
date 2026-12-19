@@ -26,12 +26,5 @@
     "subtitle": "112 BPM · Sol menor · 4:00",
     "bpm": 112,
     "module": "./tracks/dub-techno-4.track.js"
-  },
-  {
-    "id": "dub-techno-steel",
-    "title": "Dub Techno Steel",
-    "subtitle": "126 BPM · Do menor · 4:00",
-    "bpm": 126,
-    "module": "./tracks/dub-techno-steel.track.js"
   }
 ]

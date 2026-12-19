@@ -1,4 +1,4 @@
-const CACHE = "disco-flash-v6";
+const CACHE = "disco-flash-v7";
 const PRECACHE = [
   "./",
   "./index.html",
@@ -21,8 +21,6 @@ const PRECACHE = [
   "./tracks/dub-techno-3.track.js",
   "./tracks/dub-techno-4.js",
   "./tracks/dub-techno-4.track.js",
-  "./tracks/dub-techno-steel.js",
-  "./tracks/dub-techno-steel.track.js",
   "./assets/images/icon-192.png",
   "./assets/images/icon-512.png",
 ];

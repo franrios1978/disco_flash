@@ -582,22 +582,41 @@ export class DubTechno {
 
   _kick(t, vel) {
     const ctx = this.ctx;
-    const o = ctx.createOscillator();
-    const e = ctx.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(150, t);
-    o.frequency.exponentialRampToValueAtTime(50, t + 0.08);
-    o.frequency.exponentialRampToValueAtTime(40, t + 0.45);
-    e.gain.setValueAtTime(0.0001, t);
-    e.gain.linearRampToValueAtTime(vel, t + 0.003);
-    e.gain.exponentialRampToValueAtTime(vel * 0.5, t + 0.12);
-    e.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-    o.connect(e);
-    e.connect(this.kickBus);
-    o.start(t);
-    o.stop(t + 0.65);
-    // click suave
-    this._noise(t, 0.012, this.kickBus, { type: "bandpass", freq: 2800, q: 0.8, gain: 0.12 * vel });
+    const body = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    body.type = "sine";
+    body.frequency.setValueAtTime(120, t);
+    body.frequency.exponentialRampToValueAtTime(48, t + 0.055);
+    body.frequency.exponentialRampToValueAtTime(38, t + 0.42);
+    bodyGain.gain.setValueAtTime(0.0001, t);
+    bodyGain.gain.linearRampToValueAtTime(vel * 1.15, t + 0.004);
+    bodyGain.gain.exponentialRampToValueAtTime(vel * 0.55, t + 0.1);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.62);
+    body.connect(bodyGain);
+    bodyGain.connect(this.kickBus);
+    body.start(t);
+    body.stop(t + 0.66);
+
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = "sine";
+    sub.frequency.setValueAtTime(72, t);
+    sub.frequency.exponentialRampToValueAtTime(42, t + 0.09);
+    subGain.gain.setValueAtTime(0.0001, t);
+    subGain.gain.linearRampToValueAtTime(vel * 0.45, t + 0.006);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    sub.connect(subGain);
+    subGain.connect(this.kickBus);
+    sub.start(t);
+    sub.stop(t + 0.32);
+
+    this._noise(t, 0.018, this.kickBus, {
+      type: "bandpass",
+      freq: 3200,
+      q: 1.1,
+      gain: 0.18 * vel,
+      attack: 0.001,
+    });
   }
 
   _noise(
