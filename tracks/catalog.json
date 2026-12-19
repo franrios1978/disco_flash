@@ -5,6 +5,7 @@
     "subtitle": "120 BPM · Re menor · 4:00",
     "bpm": 120,
     "hues": [188, 320, 266],
+    "kickGate": { "low": 0.24, "flux": 0.012, "ratio": 1.9 },
     "module": "./tracks/dub-techno.track.js"
   },
   {
@@ -13,6 +14,7 @@
     "subtitle": "118 BPM · Do menor · 4:00",
     "bpm": 118,
     "hues": [210, 160, 30],
+    "kickGate": { "low": 0.2, "flux": 0.01, "ratio": 1.7 },
     "module": "./tracks/dub-techno-2.track.js"
   },
   {
@@ -21,6 +23,7 @@
     "subtitle": "116 BPM · La menor · 4:00",
     "bpm": 116,
     "hues": [140, 190, 40],
+    "kickGate": { "low": 0.2, "flux": 0.01, "ratio": 1.7 },
     "module": "./tracks/dub-techno-3.track.js"
   },
   {
@@ -29,6 +32,7 @@
     "subtitle": "112 BPM · Sol menor · 4:00",
     "bpm": 112,
     "hues": [24, 330, 280],
+    "kickGate": { "low": 0.2, "flux": 0.01, "ratio": 1.7 },
     "module": "./tracks/dub-techno-4.track.js"
   }
 ]

@@ -178,7 +178,7 @@ export class DiscoApp extends HTMLElement {
       volume: this.volume,
       onEnded: (completed) => this.handleEnded(completed),
     });
-    Object.assign(this.track, { hues: this.metadata.hues });
+    Object.assign(this.track, { hues: this.metadata.hues, kickGate: this.metadata.kickGate });
     this.stage.setTrack(this.track);
     this.controls.setTrackInfo(this.metadata);
   }

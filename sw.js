@@ -1,4 +1,4 @@
-const CACHE = "disco-flash-v8";
+const CACHE = "disco-flash-v10";
 const PRECACHE = [
   "./",
   "./index.html",

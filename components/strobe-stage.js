@@ -52,6 +52,9 @@ export class StrobeStage extends HTMLElement {
     this.lastKick = -Infinity;
     this.lastTime = 0;
     this.hues = [188, 320, 266];
+    this.kickGate = { low: KICK_LOW_MIN, flux: KICK_FLUX_FLOOR, ratio: KICK_FLUX_RATIO };
+    this.firstKickAt = 0;
+    this.fuseProgress = 0;
     this.section = "";
     this.sectionGain = 1;
     this.smoothedSection = 1;
@@ -119,6 +122,16 @@ export class StrobeStage extends HTMLElement {
     this.smoothedSection = 1;
     const hues = track?.hues;
     this.hues = Array.isArray(hues) && hues.length >= 3 ? hues.slice(0, 3) : [188, 320, 266];
+    const gate = track?.kickGate;
+    this.kickGate = {
+      low: Number.isFinite(gate?.low) ? gate.low : KICK_LOW_MIN,
+      flux: Number.isFinite(gate?.flux) ? gate.flux : KICK_FLUX_FLOOR,
+      ratio: Number.isFinite(gate?.ratio) ? gate.ratio : KICK_FLUX_RATIO,
+    };
+    const firstKickAt = Number(track?.firstKickAt);
+    this.firstKickAt = Number.isFinite(firstKickAt) && firstKickAt > 0 ? firstKickAt : 0;
+    this.fuseProgress = this.firstKickAt > 0 ? 0 : 1;
+    this.kickStarted = this.firstKickAt <= 0;
     this.clearFx();
     if (!track) this.resetVisuals();
   }
@@ -181,6 +194,12 @@ export class StrobeStage extends HTMLElement {
     const sectionGain = this.smoothedSection;
 
     this.updateEnergy();
+    this.fuseProgress =
+      this.firstKickAt > 0 ? Math.max(0, Math.min(1, now / this.firstKickAt)) : 1;
+    if (!this.kickStarted && this.firstKickAt > 0 && now >= this.firstKickAt - 0.02) {
+      this.kickStarted = true;
+      this.kickPulse = Math.max(this.kickPulse, 0.85);
+    }
     this.updateKick(
       now,
       beatDuration,
@@ -263,10 +282,10 @@ export class StrobeStage extends HTMLElement {
       return;
     }
 
-    const threshold = Math.max(KICK_FLUX_FLOOR, this.kickBaseline * KICK_FLUX_RATIO);
+    const threshold = Math.max(this.kickGate.flux, this.kickBaseline * this.kickGate.ratio);
     if (
       nearBeat &&
-      this.rawLow > KICK_LOW_MIN &&
+      this.rawLow > this.kickGate.low &&
       this.kickFlux > threshold &&
       now - this.lastKick > beatDuration * KICK_REFRACTORY_BEATS
     ) {
@@ -326,16 +345,22 @@ export class StrobeStage extends HTMLElement {
       level((0.22 + pulse * 0.38 + high * 0.14 + breathe * 0.28) * motion * sectionGain),
     );
     const [hA, hB, hC] = this.hues;
-    const drift = (energy * 28 + mid * 18 + pulse * 24 + Math.sin(beat * 0.08) * 18) * motion;
-    const saturation = 62 + high * 28 * motion + sectionGain * 8;
-    const lightness = 52 + pulse * 16 * motion + sectionGain * 6;
+    const fuse = this.fuseProgress;
+    const preDrift = live ? 0 : fuse * 32;
+    const drift = (energy * 28 + mid * 18 + pulse * 24 + Math.sin(beat * 0.08) * 18) * motion + preDrift;
+    const saturation = (live ? 62 + high * 28 * motion + sectionGain * 8 : 24 + fuse * 26).toFixed(1);
+    const lightness = (live ? 52 + pulse * 16 * motion + sectionGain * 6 : 22 + fuse * 14).toFixed(1);
     style.setProperty("--kaleido-hue-a", ((hA + drift) % 360).toFixed(1));
     style.setProperty("--kaleido-hue-b", ((hB + drift * 0.6 + 120) % 360).toFixed(1));
     style.setProperty("--kaleido-hue-c", ((hC + drift * 0.3 + 60) % 360).toFixed(1));
-    style.setProperty("--kaleido-sat", `${saturation.toFixed(1)}%`);
-    style.setProperty("--kaleido-light", `${lightness.toFixed(1)}%`);
-    style.setProperty("--ring-scale", (0.84 + flash * 0.14 + pulse * 0.34 * motion).toFixed(3));
-    style.setProperty("--ring-opacity", level((flash * 0.3 + pulse * 0.72) * motion * sectionGain));
+    style.setProperty("--kaleido-sat", `${saturation}%`);
+    style.setProperty("--kaleido-light", `${lightness}%`);
+    const ringScale = live ? 0.84 + flash * 0.14 + pulse * 0.34 * motion : 1.35 - fuse * 0.45;
+    style.setProperty("--ring-scale", ringScale.toFixed(3));
+    style.setProperty(
+      "--ring-opacity",
+      level(live ? (flash * 0.3 + pulse * 0.72) * motion * sectionGain : 0.18 + fuse * 0.45),
+    );
     style.setProperty("--grid-size", `${(46 + energy * 16 + breathe * 10).toFixed(1)}px`);
     style.setProperty("--tilt", `${(63 - energy * 9 - breathe * 5).toFixed(1)}deg`);
 
@@ -360,9 +385,9 @@ export class StrobeStage extends HTMLElement {
       canvas.height = h;
     }
     ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = `rgba(4, 5, 10, ${0.16 + (1 - sectionGain) * 0.08})`;
+    const fade = this.kickStarted ? 0.16 + (1 - sectionGain) * 0.08 : 0.2;
+    ctx.fillStyle = `rgba(4, 5, 10, ${fade})`;
     ctx.fillRect(0, 0, w, h);
-    if (!this.kickStarted) return;
     ctx.globalCompositeOperation = "lighter";
 
     const cx = w * 0.5;
@@ -370,6 +395,48 @@ export class StrobeStage extends HTMLElement {
     const base = Math.min(w, h) * (0.08 + accent * 0.05 + this.mid * 0.06);
     const rays = this.reduced.matches ? 10 : 18;
     const hue = (this.hues[0] + beat * 10) % 360;
+
+    if (!this.kickStarted) {
+      const spin = beat * 0.7 * motion;
+      const fuse = this.fuseProgress;
+      const outer = Math.min(w, h) * 0.52;
+      const inner = base * 0.18;
+      const turns = 4.2;
+      const steps = 320;
+      const head = 0.06 + fuse * 0.94;
+
+      for (let i = 1; i <= steps; i += 1) {
+        const t = i / steps;
+        if (t > head) break;
+        const p = (i - 1) / steps;
+        const a0 = spin + p * Math.PI * 2 * turns;
+        const a1 = spin + t * Math.PI * 2 * turns;
+        const r0 = outer - p * (outer - inner);
+        const r1 = outer - t * (outer - inner);
+        const glow = 0.04 + t * (0.18 + fuse * 0.55);
+        ctx.strokeStyle = `hsla(${(hue + t * 120) % 360} 90% ${34 + t * 40}% / ${glow})`;
+        ctx.lineWidth = 1 + t * (2.8 + fuse * 2.2);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a0) * r0, cy + Math.sin(a0) * r0);
+        ctx.lineTo(cx + Math.cos(a1) * r1, cy + Math.sin(a1) * r1);
+        ctx.stroke();
+      }
+
+      const ha = spin + head * Math.PI * 2 * turns;
+      const hr = outer - head * (outer - inner);
+      const hx = cx + Math.cos(ha) * hr;
+      const hy = cy + Math.sin(ha) * hr;
+      const core = ctx.createRadialGradient(hx, hy, 0, hx, hy, base * (0.5 + fuse * 0.7));
+      core.addColorStop(0, `hsla(${(hue + head * 120) % 360} 100% 78% / ${0.35 + fuse * 0.45})`);
+      core.addColorStop(1, "hsla(0 0% 0% / 0)");
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.arc(hx, hy, base * (0.5 + fuse * 0.7), 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate((beat * 0.12 * motion * Math.PI) / 2);

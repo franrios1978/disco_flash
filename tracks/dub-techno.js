@@ -74,7 +74,7 @@ const SECTIONS = [
   {
     name: "Build",
     bars: 14,
-    layers: ["kick", "hat", "chord", "texture"],
+    layers: ["kick", "pluck", "chord", "texture"],
     cutoff: [600, 1000],
     delay: 0.4,
     fb: 0.55,
@@ -83,7 +83,7 @@ const SECTIONS = [
   {
     name: "Groove",
     bars: 16,
-    layers: ["kick", "hat", "openhat", "chord", "bass", "texture"],
+    layers: ["kick", "pluck", "chord", "bass", "texture"],
     cutoff: [900, 1500],
     delay: 0.4,
     fb: 0.56,
@@ -92,7 +92,7 @@ const SECTIONS = [
   {
     name: "Deep",
     bars: 16,
-    layers: ["kick", "hat", "openhat", "chord", "bass", "pad", "rim", "texture"],
+    layers: ["kick", "pluck", "chord", "bass", "pad", "rim", "texture"],
     cutoff: [1200, 1900],
     delay: 0.45,
     fb: 0.58,
@@ -101,7 +101,7 @@ const SECTIONS = [
   {
     name: "Breakdown",
     bars: 16,
-    layers: ["chord", "pad", "texture"],
+    layers: ["pluck", "chord", "pad", "texture"],
     cutoff: [700, 2400],
     delay: 0.75,
     fb: 0.72,
@@ -110,7 +110,7 @@ const SECTIONS = [
   {
     name: "Main",
     bars: 24,
-    layers: ["kick", "hat", "openhat", "chord", "bass", "pad", "rim", "texture"],
+    layers: ["kick", "pluck", "chord", "bass", "pad", "rim", "texture"],
     cutoff: [1600, 2700],
     delay: 0.45,
     fb: 0.6,
@@ -119,7 +119,7 @@ const SECTIONS = [
   {
     name: "Peak",
     bars: 16,
-    layers: ["kick", "hat", "openhat", "chord", "bass", "pad", "rim", "perc", "texture"],
+    layers: ["kick", "pluck", "chord", "bass", "pad", "rim", "perc", "texture"],
     cutoff: [2300, 3600],
     delay: 0.5,
     fb: 0.62,
@@ -128,7 +128,7 @@ const SECTIONS = [
   {
     name: "Outro 1",
     bars: 8,
-    layers: ["kick", "hat", "chord", "texture"],
+    layers: ["kick", "pluck", "chord", "texture"],
     cutoff: [2000, 1000],
     delay: 0.5,
     fb: 0.62,
@@ -137,7 +137,7 @@ const SECTIONS = [
   {
     name: "Outro 2",
     bars: 8,
-    layers: ["chord", "pad", "texture"],
+    layers: ["pluck", "chord", "pad", "texture"],
     cutoff: [1100, 450],
     delay: 0.8,
     fb: 0.74,
@@ -239,6 +239,11 @@ export class DubTechno {
 
   get currentSection() {
     return this.sectionAt(this.position);
+  }
+
+  get firstKickAt() {
+    const sec = this.sections.find((section) => section.layers.has("kick"));
+    return sec ? sec.startBar * this.barDur : 0;
   }
 
   get hasKick() {
@@ -512,17 +517,6 @@ export class DubTechno {
       this._duckAt(t);
     }
 
-    // Hi-hat cerrado: semicorcheas impares, suave
-    if (L.has("hat") && st % 2 === 1) {
-      const accent = st === 3 || st === 11 ? 1.3 : 1;
-      this._hat(t, 0.16 * accent * (0.8 + rng() * 0.4), 0.035);
-    }
-
-    // Hi-hat abierto en los contratiempos
-    if (L.has("openhat") && st % 4 === 2) {
-      this._hat(t, 0.22 * (0.85 + rng() * 0.3), 0.16);
-    }
-
     // Bajo en contratiempos
     if (L.has("bass")) {
       const pattern =
@@ -554,6 +548,11 @@ export class DubTechno {
       for (const [pst, vel, len] of pattern) {
         if (st === pst) this._stab(t, prog.chord, vel, len);
       }
+    }
+
+    if (L.has("pluck") && (st === 5 || (st === 13 && bar % 2 === 1))) {
+      const note = prog.chord[(bar + st) % prog.chord.length] + 12;
+      this._pluck(t, note, 0.75 + rng() * 0.2);
     }
 
     // Pad sostenido, una nota por compás con solape
@@ -644,10 +643,6 @@ export class DubTechno {
     return e;
   }
 
-  _hat(t, vel, dur) {
-    this._noise(t, dur, this.drumBus, { type: "highpass", freq: 8000, q: 0.7, gain: vel });
-  }
-
   _rim(t, vel) {
     const ctx = this.ctx;
     const e = this._noise(t, 0.05, this.drumBus, { type: "bandpass", freq: 2500, q: 6, gain: vel });
@@ -727,6 +722,36 @@ export class DubTechno {
         o.start(t);
         o.stop(t + len + 0.15);
       }
+    }
+  }
+
+  _pluck(t, midi, vel) {
+    const ctx = this.ctx;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.Q.value = 2.2;
+    filter.frequency.setValueAtTime(3000, t);
+    filter.frequency.exponentialRampToValueAtTime(680, t + 0.24);
+    const e = ctx.createGain();
+    e.gain.setValueAtTime(0.0001, t);
+    e.gain.linearRampToValueAtTime(0.075 * vel, t + 0.004);
+    e.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    filter.connect(e);
+    e.connect(this.chordFilter);
+    for (const [type, detune, level] of [
+      ["triangle", 0, 1],
+      ["sine", 1200, 0.35],
+    ]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.value = midiToHz(midi);
+      o.detune.value = detune;
+      g.gain.value = level;
+      o.connect(g);
+      g.connect(filter);
+      o.start(t);
+      o.stop(t + 0.34);
     }
   }
 

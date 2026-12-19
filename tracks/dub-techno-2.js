@@ -233,6 +233,11 @@ export class DubTechno2 {
     return this.sectionAt(this.position);
   }
 
+  get firstKickAt() {
+    const sec = this.sections.find((section) => section.layers.has("kick"));
+    return sec ? sec.startBar * this.barDur : 0;
+  }
+
   get hasKick() {
     const bar = Math.min(this.totalBars - 1, Math.max(0, Math.floor(this.position / this.barDur)));
     return this.sections[this.barToSection[bar]].layers.has("kick");
